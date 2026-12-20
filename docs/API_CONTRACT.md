@@ -45,7 +45,8 @@ Sending full `SystemSnapshot` on transitions keeps the frontend dead simple, eli
 | Method | Path | Request Body | Purpose |
 |--------|------|--------------|---------|
 | `POST` | `/api/mode` | `{ "mode": "simulation" \| "real" }` | Switch operating mode cleanly (rejects `real` if prerequisites fail with descriptive message) |
-| `POST` | `/api/settings` | `{ "autoSync"?: boolean, "pollIntervalMs"?: number, "simulateNextFailure"?: boolean }` | Update safe controller toggles |
+| `POST` | `/api/settings` | `{ "autoSync"?: boolean, "pollIntervalMs"?: number, "runtimeMonitorIntervalMs"?: number, "simulateNextFailure"?: boolean }` | Update safe controller toggles and restart active timers (`pollIntervalMs`: 3000–60000, `runtimeMonitorIntervalMs`: 5000–60000) |
+| `POST` | `/api/heal` | `{}` | Mode-routed self-healing: `realReconciler.heal("manual")` in `real` mode, `simulator.heal()` in `simulation` mode |
 | `POST` | `/api/reconcile` | `{ "trigger"?: "manual" }` | Run GitOps detect → diff → reconcile cycle (`409` if busy) |
 | `POST` | `/api/rollback` | `{ "commitSha"?: string }` | Mode-routed rollback: `simulator.rollback()` in `simulation`, `realReconciler.rollback()` (with Git revision pinning) in `real` |
 | `POST` | `/api/git/unpin` | `{}` | Release active rollback revision pin and resume tracking the configured branch |

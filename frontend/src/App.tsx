@@ -127,6 +127,7 @@ export function App() {
             selection={selection}
             onSelectNode={(nodeId) => setSelection({ kind: "node", nodeId })}
             onOpenActivity={() => openDrawer("activity")}
+            onHeal={() => void runAction(() => gitSyncApi.heal())}
           />
 
           <div className="hidden w-[290px] shrink-0 border-l border-[var(--border-subtle)] xl:block">

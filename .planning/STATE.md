@@ -1,9 +1,9 @@
 # GitSync — Project State
 
 - **Last Updated:** 2026-12-20
-- **Current Phase:** Phase 5 — Real Docker Deployment Integration
-- **Phase Status:** Complete + Phase 6 prereq rollback fix complete (real Docker rollback + pinning verified live; 26/26 tests passing)
-- **Next Action:** Proceed with remaining Phase 6 features (continuous drift monitoring & self-healing).
+- **Current Phase:** Phase 6 — Continuous Reconciliation, Drift Detection & Self-Healing
+- **Phase Status:** Complete (verified live `gitsync-demo` stop → drift → heal E2E + rollback pin + 29/29 tests)
+- **Next Action:** Review Phase 6 and authorize Phase 7 (Integration, QA & Polish).
 
 ## Progress Summary
 | Phase | Status | Commit |
@@ -13,7 +13,8 @@
 | 2. Complete Dashboard UI | Complete | `c8ca544` |
 | 3. Shared State & Simulation Engine | Complete | `5f7f499` |
 | 4. GitHub / Git Integration | Complete | `c4aa434` |
-| 5. Docker Deployment Integration | Complete | Phase 5 commit |
+| 5. Docker Deployment Integration | Complete | `055a01c` |
+| 6. Reconciliation, Drift & Self-Healing | Complete | Phase 6 commit (prereq `2cff2fd`) |
 | 2. Complete Dashboard UI | Pending | — |
 | 3. Shared State & Simulation Engine | Pending | — |
 | 4. GitHub Integration | Pending | — |
@@ -61,7 +62,17 @@
 - Live Docker rollback proof: `v2.0.0` → rollback to `0fcb935` (`v1.0.0`) → `/version` returned `1.0.0`, poll stayed pinned while tracking `latestSha=7322680`, unpin resumed `v2.0.0`.
 
 ## Pending Work
-- Await user review of Phase 5 deliverables before beginning Phase 6 (Continuous Reconciliation, Drift Detection & Self-Healing).
+- Await user review of Phase 6 deliverables before beginning Phase 7 (Integration, QA & Polish).
+
+## Phase 6 Verification Evidence
+- `npm run typecheck`: PASS (`backend` + `frontend`, strict TS)
+- `npm run lint`: PASS (`eslint .`, 0 errors, 0 warnings)
+- `npm test`: PASS (`8` test files, `29/29` tests in `2.32s`) — includes [driftHealing.test.ts](file:///home/syed-imadulla/Desktop/devops/backend/src/services/docker/driftHealing.test.ts) (Auto-Sync OFF/ON, event deduplication, Docker-unavailable vs drift, `runtimeMonitorIntervalMs` validation, mode-routed `/api/heal`, `/api/simulate/heal` blocked in Real Mode) and [rollbackRouting.test.ts](file:///home/syed-imadulla/Desktop/devops/backend/src/services/docker/rollbackRouting.test.ts).
+- `npm run build`: PASS (`backend` tsc + `frontend` Vite `dist/` in `3.61s`).
+- Live Docker Compose E2E (`gitsync-demo`, `127.0.0.1:8080`):
+  - Stopped `web-app` → monitor detected `drifted` (`Service "web-app" is stopped.`) while `Auto-Sync OFF` left container exited.
+  - Called `POST /api/heal` → `200 synced` (`"Your application has been restored."`), `/version` & `/health` returned `1.0.0` `ok`.
+  - Follow-up monitor tick returned `synced`, `drift=false`.
 
 ## Phase 5 Verification Evidence
 - `npm run typecheck`: PASS (`backend` + `frontend`, strict TS)

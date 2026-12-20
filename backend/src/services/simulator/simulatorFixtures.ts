@@ -135,6 +135,7 @@ export function createBaselineState(nowIso = new Date().toISOString()): Persiste
         syncStatus: "synced",
         autoSync: false,
         pollIntervalMs: 10000,
+        runtimeMonitorIntervalMs: 8000,
         simulateNextFailure: false,
         isBusy: false,
         lastCheckedAt: nowIso,

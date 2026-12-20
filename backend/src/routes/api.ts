@@ -147,15 +147,37 @@ export function createApiRouter(
 
   router.post("/settings", (req, res) => {
     try {
-      const { autoSync, pollIntervalMs, simulateNextFailure } = (req.body ?? {}) as Record<string, unknown>;
+      const { autoSync, pollIntervalMs, runtimeMonitorIntervalMs, simulateNextFailure } =
+        (req.body ?? {}) as Record<string, unknown>;
       const updated = simulator.updateSettings({
         ...(typeof autoSync === "boolean" ? { autoSync } : {}),
         ...(typeof pollIntervalMs === "number" ? { pollIntervalMs } : {}),
+        ...(typeof runtimeMonitorIntervalMs === "number" ? { runtimeMonitorIntervalMs } : {}),
         ...(typeof simulateNextFailure === "boolean" ? { simulateNextFailure } : {}),
       });
+      if (runtimeMonitorIntervalMs !== undefined && updated.controller.mode === "real") {
+        realReconciler.startMonitoring();
+      }
       res.json(updated);
     } catch (err) {
       sendError(res, err);
+    }
+  });
+
+  router.post("/heal", async (_req, res, next) => {
+    try {
+      const mode = store.getSnapshot().controller.mode;
+      const snap =
+        mode === "real"
+          ? await realReconciler.heal("manual")
+          : await simulator.heal();
+      res.json(snap);
+    } catch (err) {
+      if (err instanceof ConflictError || err instanceof ValidationError || err instanceof RealModeError) {
+        sendError(res, err);
+        return;
+      }
+      next(err);
     }
   });
 
@@ -250,6 +272,14 @@ export function createApiRouter(
 
   router.post("/simulate/heal", async (_req, res, next) => {
     try {
+      if (store.getSnapshot().controller.mode === "real") {
+        const errBody: ApiErrorResponse = {
+          error: "Simulated heal is disabled in Real Deployment Mode. Use POST /api/heal.",
+          code: "MODE_ERROR",
+        };
+        res.status(409).json(errBody);
+        return;
+      }
       const snapshot = await simulator.heal();
       res.json(snapshot);
     } catch (err) {

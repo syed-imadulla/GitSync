@@ -46,6 +46,12 @@ export class JsonStateRepository {
       }
       // Always clear any stale in-flight busy flag left by an unclean process exit.
       parsed.snapshot.controller.isBusy = false;
+      if (typeof parsed.snapshot.controller.runtimeMonitorIntervalMs !== "number") {
+        parsed.snapshot.controller.runtimeMonitorIntervalMs = 8000;
+      }
+      if (parsed.snapshot.system?.gitStatus && parsed.snapshot.system.gitStatus.pinnedCommitSha === undefined) {
+        parsed.snapshot.system.gitStatus.pinnedCommitSha = null;
+      }
       parsed.snapshot.commits = parsed.snapshot.commits.slice(0, LIMITS.maxCommits);
       parsed.snapshot.deployments = parsed.snapshot.deployments.slice(0, LIMITS.maxDeployments);
       parsed.snapshot.activity = parsed.snapshot.activity.slice(0, LIMITS.maxActivity);

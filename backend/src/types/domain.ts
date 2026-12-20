@@ -101,6 +101,7 @@ export interface ControllerState {
   syncStatus: SyncStatus;
   autoSync: boolean;
   pollIntervalMs: number;
+  runtimeMonitorIntervalMs: number;
   simulateNextFailure: boolean;
   isBusy: boolean;
   lastCheckedAt: string | null;
@@ -179,4 +180,6 @@ export const LIMITS = {
   maxActivity: 500,
   minPollIntervalMs: 3000,
   maxPollIntervalMs: 60000,
+  minRuntimeMonitorMs: 5000,
+  maxRuntimeMonitorMs: 60000,
 } as const;

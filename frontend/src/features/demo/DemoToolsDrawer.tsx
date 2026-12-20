@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { AlertTriangle, HeartPulse, RotateCcw, ShieldAlert, Trash2 } from "lucide-react";
 import { Drawer } from "../../components/common/Drawer";
 import type { SystemSnapshot } from "../../types/dashboard";
@@ -25,9 +26,17 @@ export function DemoToolsDrawer({
   onRollback,
   onReset,
 }: DemoToolsDrawerProps) {
+  const [confirmingRollback, setConfirmingRollback] = useState(false);
   const busy = snapshot.controller.isBusy;
   const failNext = snapshot.controller.simulateNextFailure;
   const autoSync = snapshot.controller.autoSync;
+  const isReal = snapshot.controller.mode === "real";
+  const previousCommit =
+    snapshot.commits.find((c) => c.sha !== snapshot.desired.commit.sha) ?? snapshot.commits[0];
+  const targetVersion =
+    snapshot.deployments.find(
+      (d) => d.status === "succeeded" && d.commitSha !== snapshot.desired.commit.shortSha
+    )?.toVersion ?? "previous";
 
   return (
     <Drawer
@@ -110,17 +119,54 @@ export function DemoToolsDrawer({
               <span className="font-[var(--font-mono)]">{failNext ? "ARMED" : "OFF"}</span>
             </button>
 
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onRollback}
-              className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-accent)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
-              {snapshot.controller.mode === "real"
-                ? "Rollback Real Docker (Pin Previous Commit)"
-                : "Rollback Simulated Stack"}
-            </button>
+            {confirmingRollback ? (
+              <div
+                role="alertdialog"
+                aria-label="Confirm rollback"
+                className="rounded-[var(--radius-sm)] border border-[#6e562b] bg-[#312819] p-3 text-xs"
+              >
+                <div className="font-semibold text-[var(--text-primary)]">
+                  Restore application version {targetVersion}?
+                </div>
+                <p className="mt-1 leading-relaxed text-[var(--text-secondary)]">
+                  {isReal
+                    ? `GitSync will deploy historical commit ${previousCommit?.shortSha ?? "(previous)"} via Docker Compose and pin it until you resume branch tracking.`
+                    : `GitSync will roll back your simulated stack from v${snapshot.actual.appVersion} to commit ${previousCommit?.shortSha ?? "(previous)"}.`}
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingRollback(false)}
+                    className="flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1.5 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmingRollback(false);
+                      onRollback();
+                    }}
+                    className="flex-1 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1.5 text-[11px] font-semibold text-[#1a1816] hover:opacity-90 disabled:opacity-50"
+                  >
+                    Confirm Rollback
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmingRollback(true)}
+                className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-accent)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
+                {isReal
+                  ? "Rollback Real Docker (Pin Previous Commit)"
+                  : "Rollback Simulated Stack"}
+              </button>
+            )}
           </div>
         </section>
 

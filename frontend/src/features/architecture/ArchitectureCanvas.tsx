@@ -9,6 +9,7 @@ interface ArchitectureCanvasProps {
   selection: DashboardSelection;
   onSelectNode: (nodeId: NodeId) => void;
   onOpenActivity: () => void;
+  onHeal?: () => void;
 }
 
 function getSelectedNode(selection: DashboardSelection): NodeId | null {
@@ -68,6 +69,7 @@ export function ArchitectureCanvas({
   selection,
   onSelectNode,
   onOpenActivity,
+  onHeal,
 }: ArchitectureCanvasProps) {
   const { desired, actual, diff, controller, activity } = snapshot;
   const selectedNode = getSelectedNode(selection);
@@ -100,13 +102,24 @@ export function ArchitectureCanvas({
       className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-canvas)]"
     >
       {/* Calm, plain-language hero status */}
-      <div className="px-5 pt-5 pb-1">
-        <h1 className={`text-xl font-semibold tracking-tight sm:text-2xl ${headline.toneClass}`}>
-          {headline.title}
-        </h1>
-        <p className="mt-1 text-xs text-[var(--text-secondary)] sm:text-sm">
-          {headline.subtitle}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-1">
+        <div className="min-w-0">
+          <h1 className={`text-xl font-semibold tracking-tight sm:text-2xl ${headline.toneClass}`}>
+            {headline.title}
+          </h1>
+          <p className="mt-1 text-xs text-[var(--text-secondary)] sm:text-sm">
+            {headline.subtitle}
+          </p>
+        </div>
+        {isDrifted && !controller.autoSync && !controller.isBusy && onHeal && (
+          <button
+            type="button"
+            onClick={onHeal}
+            className="shrink-0 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[#1a1816] hover:opacity-90"
+          >
+            Restore expected configuration
+          </button>
+        )}
       </div>
 
       {/* Isometric SVG stage */}

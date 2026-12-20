@@ -9,8 +9,8 @@ GitSync is a Project-Based Learning (PBL) interactive GitOps platform that demon
 - **Real Deployment Mode:** Monitors a configured Git/GitHub configuration repository, validates YAML & Docker Compose manifests, applies safe deployments via Docker Compose, inspects live containers, and detects real runtime drift.
 
 ## Status
-**Phase 5 (Real Docker Deployment Integration) — Complete.**  
-End-to-end **Real Git → Validated YAML → Real Docker Compose (`gitsync-demo`) → Runtime Inspection → Live Dashboard** is verified live (`v1.0.0` → `v2.0.0`), with Simulation Mode preserved intact. Continuous drift monitoring & self-healing arrive in Phase 6.
+**Phase 6 (Continuous Reconciliation, Drift Detection & Self-Healing) — Complete.**  
+Continuous Docker runtime monitoring (`runtimeMonitorIntervalMs`), deduplicated drift detection, Auto-Sync bounded self-healing, mode-routed `POST /api/heal` and `POST /api/rollback` (with Git revision pinning and confirmation UI), and Simulation Mode are all live and verified. QA/polish follows in Phase 7.
 
 ### Sample App & Safe Teardown
 - Sample app: `examples/sample-app/` (non-root `node:24-alpine`, `GET /`, `/health`, `/version`)

@@ -11,11 +11,233 @@ export class RealReconciler {
   private readonly store: GitSyncStore;
   private readonly docker: DockerService;
   private readonly git: GitService;
+  private monitorTimer: NodeJS.Timeout | null = null;
+  private monitoring = false;
+  private lastDriftKey: string | null = null;
+  private autoHealAttempts = 0;
 
   constructor(store: GitSyncStore, docker: DockerService, git: GitService) {
     this.store = store;
     this.docker = docker;
     this.git = git;
+  }
+
+  startMonitoring(): void {
+    this.stopMonitoring();
+    const snap = this.store.getSnapshot();
+    if (snap.controller.mode !== "real") return;
+    const intervalMs = snap.controller.runtimeMonitorIntervalMs;
+    this.monitorTimer = setInterval(() => {
+      void this.runMonitorTick().catch(() => undefined);
+    }, intervalMs);
+    this.monitorTimer.unref?.();
+  }
+
+  stopMonitoring(): void {
+    if (this.monitorTimer) {
+      clearInterval(this.monitorTimer);
+      this.monitorTimer = null;
+    }
+  }
+
+  async runMonitorTick(): Promise<SystemSnapshot | null> {
+    if (this.monitoring) return null;
+    const snap = this.store.getSnapshot();
+    if (snap.controller.mode !== "real" || snap.controller.isBusy) return null;
+
+    this.monitoring = true;
+    try {
+      const avail = await this.docker.checkAvailability();
+      if (!avail.available) {
+        const msg = `Docker daemon unavailable: ${avail.reason ?? "unreachable"}`;
+        if (this.lastDriftKey !== "docker-unavailable") {
+          this.lastDriftKey = "docker-unavailable";
+          this.store.mutate((draft) => {
+            draft.snapshot.system.dockerConnected = false;
+            draft.snapshot.actual.dockerAvailable = false;
+            draft.snapshot.controller.syncStatus = "unknown";
+            draft.snapshot.controller.lastError = msg;
+            draft.snapshot.controller.activeMessage = "Cannot inspect Docker runtime right now.";
+            this.store.appendActivityInternal({
+              category: "error",
+              severity: "error",
+              nodeId: "docker-runtime",
+              message: msg,
+            });
+          });
+        }
+        return this.store.getSnapshot();
+      }
+
+      const observed = await this.docker.inspectRuntime(snap.desired);
+      if (!observed.driftDetected) {
+        const wasDrifted = this.lastDriftKey !== null;
+        this.lastDriftKey = null;
+        this.autoHealAttempts = 0;
+        if (wasDrifted || snap.controller.syncStatus !== "synced") {
+          return this.store.mutate((draft) => {
+            draft.snapshot.system.dockerConnected = true;
+            draft.snapshot.actual = observed;
+            draft.snapshot.controller.phase = "synced";
+            draft.snapshot.controller.syncStatus = "synced";
+            draft.snapshot.controller.lastError = null;
+            draft.snapshot.controller.activeMessage = "Everything is running smoothly.";
+          });
+        }
+        return snap;
+      }
+
+      const driftKey = observed.driftReasons.join("|");
+      const isNewDrift = driftKey !== this.lastDriftKey;
+      this.lastDriftKey = driftKey;
+
+      const updated = this.store.mutate((draft) => {
+        draft.snapshot.system.dockerConnected = true;
+        draft.snapshot.actual = observed;
+        draft.snapshot.controller.phase = "drifted";
+        draft.snapshot.controller.syncStatus = "drifted";
+        draft.snapshot.controller.activeMessage = draft.snapshot.controller.autoSync
+          ? "GitSync is restoring your application."
+          : "Your application needs attention.";
+        if (isNewDrift) {
+          this.store.appendActivityInternal({
+            category: "drift",
+            severity: "warning",
+            nodeId: "docker-runtime",
+            message: `Runtime drift detected: ${observed.driftReasons.join(" ")}`,
+          });
+        }
+      });
+
+      // Auto-Sync ON: trigger bounded self-healing automatically (max 2 consecutive attempts).
+      if (updated.controller.autoSync && this.autoHealAttempts < 2) {
+        this.autoHealAttempts += 1;
+        return await this.heal("auto");
+      }
+
+      return updated;
+    } finally {
+      this.monitoring = false;
+    }
+  }
+
+  async heal(trigger: "manual" | "auto" = "manual"): Promise<SystemSnapshot> {
+    return this.store.runExclusive(async () => {
+      const started = Date.now();
+      const before = this.store.getSnapshot();
+      if (before.controller.mode !== "real") {
+        throw new RealModeError("Real self-healing requires Real Deployment Mode.");
+      }
+
+      const toVersion = before.desired.appVersion;
+      const fromVersion = before.actual.appVersion;
+      const commitSha = before.desired.commit.shortSha;
+
+      this.store.mutate((draft) => {
+        draft.snapshot.controller.phase = "healing";
+        draft.snapshot.controller.syncStatus = "syncing";
+        draft.snapshot.controller.lastError = null;
+        draft.snapshot.controller.activeMessage = "GitSync is restoring your application.";
+        this.store.appendActivityInternal({
+          category: "heal",
+          severity: "info",
+          nodeId: "controller",
+          message: `Real self-healing started (${trigger}) for commit ${commitSha} (v${toVersion}).`,
+        });
+      });
+
+      try {
+        const postObserved = await this.docker.deploy(before.desired);
+        const postApp = postObserved.services.find((s) => s.role === "app");
+        const verified =
+          !postObserved.driftDetected &&
+          postApp?.containerStatus === "running" &&
+          postApp.health === "healthy" &&
+          postApp.version === toVersion;
+
+        return this.store.mutate((draft) => {
+          const nowIso = new Date().toISOString();
+          draft.snapshot.actual = postObserved;
+          draft.snapshot.system.dockerConnected = true;
+          if (verified) {
+            this.lastDriftKey = null;
+            this.autoHealAttempts = 0;
+            draft.snapshot.controller.phase = "synced";
+            draft.snapshot.controller.syncStatus = "synced";
+            draft.snapshot.controller.lastReconciledAt = nowIso;
+            draft.snapshot.controller.lastError = null;
+            draft.snapshot.controller.activeMessage = "Your application has been restored.";
+            this.store.appendDeploymentInternal({
+              trigger: "heal",
+              commitSha,
+              fromVersion,
+              toVersion,
+              status: "succeeded",
+              durationMs: Date.now() - started,
+              summary: `Real self-healing verified: restored v${toVersion} (${commitSha}).`,
+            });
+            this.store.appendActivityInternal({
+              category: "heal",
+              severity: "success",
+              nodeId: "docker-runtime",
+              message: `Self-healing verified: running v${toVersion} matches Git.`,
+            });
+          } else {
+            const reason =
+              postObserved.driftReasons[0] ??
+              `Recovery verification failed: expected healthy v${toVersion}, observed v${postObserved.appVersion}.`;
+            draft.snapshot.controller.phase = "failed";
+            draft.snapshot.controller.syncStatus = "failed";
+            draft.snapshot.controller.lastError = reason;
+            draft.snapshot.controller.activeMessage = "The update could not be completed.";
+            this.store.appendDeploymentInternal({
+              trigger: "heal",
+              commitSha,
+              fromVersion,
+              toVersion,
+              status: "failed",
+              durationMs: Date.now() - started,
+              summary: `Real self-healing verification failed: ${reason}`,
+              error: reason,
+            });
+            this.store.appendActivityInternal({
+              category: "error",
+              severity: "error",
+              nodeId: "docker-runtime",
+              message: reason,
+            });
+          }
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Real self-healing failed.";
+        const fallbackObserved = await this.docker.inspectRuntime(before.desired).catch(() => null);
+        return this.store.mutate((draft) => {
+          if (fallbackObserved) {
+            draft.snapshot.actual = fallbackObserved;
+          }
+          draft.snapshot.controller.phase = "failed";
+          draft.snapshot.controller.syncStatus = "failed";
+          draft.snapshot.controller.lastError = message;
+          draft.snapshot.controller.activeMessage = "The update could not be completed.";
+          this.store.appendDeploymentInternal({
+            trigger: "heal",
+            commitSha,
+            fromVersion,
+            toVersion,
+            status: "failed",
+            durationMs: Date.now() - started,
+            summary: `Real self-healing failed: ${message}`,
+            error: message,
+          });
+          this.store.appendActivityInternal({
+            category: "error",
+            severity: "error",
+            nodeId: "deployer",
+            message: `Real self-healing failed: ${message}`,
+          });
+        });
+      }
+    });
   }
 
   async enableRealMode(): Promise<SystemSnapshot> {
@@ -39,7 +261,7 @@ export class RealReconciler {
       appObs.health === "healthy" &&
       appObs.version === snap.desired.appVersion;
 
-    return this.store.mutate((draft) => {
+    const updated = this.store.mutate((draft) => {
       draft.snapshot.controller.mode = "real";
       draft.snapshot.system.dockerConnected = true;
       draft.snapshot.actual = observed;
@@ -56,9 +278,14 @@ export class RealReconciler {
         message: "Switched to Real Deployment Mode (Live Git · Real Docker).",
       });
     });
+    this.startMonitoring();
+    return updated;
   }
 
   switchToSimulationMode(): SystemSnapshot {
+    this.stopMonitoring();
+    this.lastDriftKey = null;
+    this.autoHealAttempts = 0;
     return this.store.mutate((draft) => {
       const nowIso = new Date().toISOString();
       draft.snapshot.controller.mode = "simulation";

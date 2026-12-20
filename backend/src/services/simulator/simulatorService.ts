@@ -28,6 +28,7 @@ export interface DriftInput {
 export interface SettingsInput {
   autoSync?: boolean;
   pollIntervalMs?: number;
+  runtimeMonitorIntervalMs?: number;
   simulateNextFailure?: boolean;
 }
 
@@ -418,6 +419,17 @@ export class SimulatorService {
         );
       }
     }
+    if (input.runtimeMonitorIntervalMs !== undefined) {
+      if (
+        !Number.isInteger(input.runtimeMonitorIntervalMs) ||
+        input.runtimeMonitorIntervalMs < LIMITS.minRuntimeMonitorMs ||
+        input.runtimeMonitorIntervalMs > LIMITS.maxRuntimeMonitorMs
+      ) {
+        throw new ValidationError(
+          `runtimeMonitorIntervalMs must be an integer between ${LIMITS.minRuntimeMonitorMs} and ${LIMITS.maxRuntimeMonitorMs}.`
+        );
+      }
+    }
 
     const updated = this.store.mutate((draft) => {
       if (typeof input.autoSync === "boolean") {
@@ -430,6 +442,9 @@ export class SimulatorService {
           draft.snapshot.desired.branch,
           input.pollIntervalMs
         );
+      }
+      if (input.runtimeMonitorIntervalMs !== undefined) {
+        draft.snapshot.controller.runtimeMonitorIntervalMs = input.runtimeMonitorIntervalMs;
       }
       if (typeof input.simulateNextFailure === "boolean") {
         draft.snapshot.controller.simulateNextFailure = input.simulateNextFailure;

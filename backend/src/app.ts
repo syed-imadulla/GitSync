@@ -63,6 +63,7 @@ export function createAppContext(options?: AppOptions): AppContext {
   if (options?.enablePolling !== false) {
     simulator.startPolling();
     gitService.startPolling();
+    realReconciler.startMonitoring();
   }
 
   const app = express();
@@ -85,6 +86,7 @@ export function createAppContext(options?: AppOptions): AppContext {
       unsubscribe();
       simulator.stopPolling();
       gitService.stopPolling();
+      realReconciler.stopMonitoring();
       publisher.closeAll();
     },
   };

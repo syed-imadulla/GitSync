@@ -52,7 +52,7 @@ export const gitSyncApi = {
   reconcile: () => postJson<SystemSnapshot>("/api/reconcile", { trigger: "manual" }, "Reconcile failed"),
   drift: (field: "version" | "replicas" | "status", value: string) =>
     postJson<SystemSnapshot>("/api/simulate/drift", { field, value }, "Drift injection failed"),
-  heal: () => postJson<SystemSnapshot>("/api/simulate/heal", {}, "Self-heal failed"),
+  heal: () => postJson<SystemSnapshot>("/api/heal", {}, "Self-heal failed"),
   rollback: (commitSha?: string) =>
     postJson<SystemSnapshot>("/api/rollback", commitSha ? { commitSha } : {}, "Rollback failed"),
   reset: () => postJson<SystemSnapshot>("/api/simulate/reset", {}, "Reset failed"),
