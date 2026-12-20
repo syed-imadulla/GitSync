@@ -9,8 +9,29 @@ GitSync is a Project-Based Learning (PBL) interactive GitOps platform that demon
 - **Real Deployment Mode:** Monitors a configured Git/GitHub configuration repository, validates YAML & Docker Compose manifests, applies safe deployments via Docker Compose, inspects live containers, and detects real runtime drift.
 
 ## Status
-**Phase 0 (Discovery, Analysis & Project Setup) — Complete.**  
-No application code has been written yet. Review `.planning/` and `docs/` before starting Phase 1.
+**Phase 1 (Project Foundation) — Complete.**  
+Monorepo scaffolded (`frontend/` + `backend/`), strict TypeScript, Tailwind CSS v4 design tokens, Express `/api/health`, Vite proxy, ESLint, Vitest, and Graphify code graph are configured. The full dashboard begins in Phase 2.
+
+## Development Setup
+```bash
+cp .env.example .env   # optional for Phase 1
+npm install
+npm run dev            # starts backend (127.0.0.1:3000) + frontend (localhost:5173)
+```
+
+### Ports & Health Endpoint
+- Frontend dev server: `http://localhost:5173` (proxies `/api` → `http://127.0.0.1:3000`)
+- Backend API server: `http://127.0.0.1:3000`
+- Health check: `GET /api/health` → `{ "status": "ok", "mode": "simulation", "dockerConnected": false, "gitConnected": false, "uptimeSec": <n> }`
+
+### Available Commands
+| Command | Purpose |
+|---------|---------|
+| `npm run dev` | Start backend + frontend together with hot reload |
+| `npm run build` | Compile backend (`tsc`) and build frontend (`vite build`) |
+| `npm run typecheck` | Run strict `tsc --noEmit` in both workspaces |
+| `npm run lint` | Run ESLint across `frontend/` and `backend/` |
+| `npm test` | Run Vitest unit/smoke test suite |
 
 ## Documentation Index
 ### Planning (`.planning/`)

@@ -1,11 +1,11 @@
 # GitSync — Development Roadmap
 
-> Current Phase: **Phase 0 (Complete — awaiting review to begin Phase 1)**
+> Current Phase: **Phase 1 (Complete — awaiting review to begin Phase 2)**
 
 | Phase | Name | Primary Deliverable | Depends On | Status |
 |-------|------|---------------------|------------|--------|
 | 0 | Discovery, Analysis & Project Setup | `.planning/*`, `docs/*`, `README.md`, Git init | — | Complete |
-| 1 | Project Foundation | Monorepo skeleton (`frontend/`, `backend/`, `examples/`), TS/Vite/Tailwind, lint, test runner, `.env.example` | Phase 0 | Pending |
+| 1 | Project Foundation | Monorepo skeleton (`frontend/`, `backend/`, `examples/`), TS/Vite/Tailwind, lint, test runner, `.env.example` | Phase 0 | Complete |
 | 2 | Complete Dashboard UI | Single-page warm-dark control center with Top Bar, Explorer, Isometric Architecture SVG, Live Inspector, Simulator Bar, Activity Timeline | Phase 1 | Pending |
 | 3 | Shared State & Simulation Engine | Backend GitOps state machine, diff engine, SSE event stream, deterministic simulation endpoints, full UI state sync | Phase 2 | Pending |
 | 4 | GitHub / Git Integration | Real Git service (local/GitHub remote), branch/commit reader, YAML parser & validator, desired-state polling | Phase 3 | Pending |

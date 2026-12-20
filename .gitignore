@@ -1,7 +1,14 @@
 node_modules/
 dist/
+coverage/
 .env
 .env.local
+.env.*.local
 backend/data/
 *.log
+*.tmp
 .DS_Store
+
+# Graphify generated cache and outputs
+graphify-out/
+.planning/graphs/

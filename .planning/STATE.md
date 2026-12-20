@@ -1,15 +1,15 @@
 # GitSync — Project State
 
 - **Last Updated:** 2026-12-20
-- **Current Phase:** Phase 0 — Discovery, Analysis & Project Setup
-- **Phase Status:** Complete (awaiting review to begin Phase 1)
-- **Next Action:** Review Phase 0 deliverables, then explicitly authorize Phase 1.
+- **Current Phase:** Phase 1 — Project Foundation
+- **Phase Status:** Complete (interactive Chrome verification pending remote-debugging toggle; HTTP/proxy verified)
+- **Next Action:** Review Phase 1 foundation and authorize Phase 2 (Complete Dashboard UI).
 
 ## Progress Summary
 | Phase | Status | Commit |
 |-------|--------|--------|
-| 0. Discovery, Analysis & Setup | Complete | Phase 0 initial commit |
-| 1. Project Foundation | Pending | — |
+| 0. Discovery, Analysis & Setup | Complete | `eec8996` |
+| 1. Project Foundation | Complete | Phase 1 commit |
 | 2. Complete Dashboard UI | Pending | — |
 | 3. Shared State & Simulation Engine | Pending | — |
 | 4. GitHub Integration | Pending | — |
@@ -29,9 +29,20 @@
 
 ## Verified Skill Status
 - `gsd-core` (`1.14.0`): Installed at `~/.gemini/antigravity/gsd-core/`. Named subagents not installed; using inline workflow.
-- `graphify` (`0.9.130`): Installed globally (CLI + skill + `gsd-graphify`). Deferred initial code graph build until Phase 1+ creates source files (docs-only repo today).
-- `gravitas`: NOT installed in Antigravity global skills or on PATH. Local repo exists at `/home/syed-imadulla/Desktop/FLOVA/Gravitas`. Its 6 reliability invariants are adopted manually as engineering discipline.
-- `ponytail`: Installed globally and active via user rules (lazy senior dev mode, YAGNI, shortest working diff, tests for non-trivial logic, `ponytail-review` / `ponytail-audit`).
+- `graphify` (`0.9.130`): Installed globally (CLI + skill + `gsd-graphify`). Initial code graph built in `graphify-out/` (733 nodes, 856 edges, 46 communities; includes `.agents/`).
+- `gravitas`: Installed locally in workspace at `.agents/skills/gravitas/SKILL.md` (added between Phase 0 and Phase 1; untracked in Git — left untouched). Its 6 reliability invariants are followed manually.
+- `ponytail`: Installed globally and active via user rules. Phase 1 `ponytail-review` completed (no must-fix issues).
+
+## Phase 1 Verification Evidence
+- `npm run typecheck`: PASS (`backend` + `frontend`, strict TS)
+- `npm run lint`: PASS (`eslint .`, 0 errors, 0 warnings)
+- `npm test`: PASS (`2` test files, `6/6` tests in `1.46s`)
+- `npm run build`: PASS (`backend` tsc + `frontend` Vite `dist/` in `2.65s`)
+- Live HTTP/proxy check (`npm run dev`):
+  - `GET http://127.0.0.1:3000/api/health` → `200` `{"status":"ok","mode":"simulation","dockerConnected":false,"gitConnected":false,"uptimeSec":23}`
+  - `GET http://localhost:5173/api/health` → `200` (proxied identically)
+  - `GET http://localhost:5173/api/unknown` → `404` `{"error":"API endpoint not found","code":"NOT_FOUND"}`
+- Browser subagent check: **Blocked** — Chrome remote debugging port not enabled (`/home/syed-imadulla/.config/google-chrome/DevToolsActivePort` missing).
 
 ## Known Risks
 1. **Docker permission/daemon variability on demo laptops:** Mitigated by keeping Simulation Mode as the zero-dependency default while Real Mode is validated against the reachable Docker `29.1.3` daemon.
