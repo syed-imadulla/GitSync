@@ -12,3 +12,6 @@ backend/data/
 # Graphify generated cache and outputs
 graphify-out/
 .planning/graphs/
+
+# Playwright MCP temporary screenshots/logs
+.playwright-mcp/

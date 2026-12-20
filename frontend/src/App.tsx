@@ -1,130 +1,153 @@
-import { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import { Activity, AlertCircle, Box, CheckCircle2, RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { MotionConfig } from "framer-motion";
+import { Drawer } from "./components/common/Drawer";
+import { ActivityDrawer } from "./features/activity/ActivityDrawer";
+import { ArchitectureCanvas } from "./features/architecture/ArchitectureCanvas";
+import { SystemExplorer } from "./features/explorer/SystemExplorer";
+import { LiveInspector } from "./features/inspector/LiveInspector";
+import { SettingsDrawer } from "./features/settings/SettingsDrawer";
+import { ConfigDraftDrawer } from "./features/simulator/ConfigDraftDrawer";
+import { SimulatorBar } from "./features/simulator/SimulatorBar";
+import { TopBar } from "./features/topbar/TopBar";
+import { useDashboardState } from "./hooks/useDashboardState";
 import { fetchHealth } from "./services/api";
+import { createPreviewSnapshotProvider } from "./services/snapshotProvider";
 import type { HealthResponse } from "./types/api";
 
-type HealthState =
-  | { kind: "loading" }
-  | { kind: "ok"; data: HealthResponse }
-  | { kind: "error"; message: string };
-
-const SWATCHES = [
-  { label: "Canvas", value: "var(--bg-canvas)", hex: "#1A1816" },
-  { label: "Panel", value: "var(--bg-panel)", hex: "#24201E" },
-  { label: "Selected", value: "var(--bg-selected)", hex: "#48281C" },
-  { label: "Terracotta", value: "var(--accent-primary)", hex: "#D6744A" },
-  { label: "Cream", value: "var(--cream-top)", hex: "#D8C8B8" },
-] as const;
-
 export function App() {
-  const [health, setHealth] = useState<HealthState>({ kind: "loading" });
+  const provider = useMemo(() => createPreviewSnapshotProvider(), []);
+  const snapshot = useMemo(() => provider.getSnapshot(), [provider]);
+  const {
+    selection,
+    setSelection,
+    activityFilter,
+    setActivityFilter,
+    drawers,
+    openDrawer,
+    closeDrawer,
+  } = useDashboardState();
 
-  const checkHealth = useCallback(async (signal?: AbortSignal) => {
-    setHealth({ kind: "loading" });
-    try {
-      const data = await fetchHealth(signal);
-      setHealth({ kind: "ok", data });
-    } catch (err) {
-      if (signal?.aborted) return;
-      setHealth({
-        kind: "error",
-        message: err instanceof Error ? err.message : "Backend unavailable",
-      });
-    }
-  }, []);
+  const [backendHealth, setBackendHealth] = useState<HealthResponse | null>(null);
+  const [backendError, setBackendError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    void checkHealth(controller.signal);
+    fetchHealth(controller.signal)
+      .then((data) => {
+        setBackendHealth(data);
+        setBackendError(null);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setBackendHealth(null);
+        setBackendError(err instanceof Error ? err.message : "Backend unavailable");
+      });
     return () => controller.abort();
-  }, [checkHealth]);
+  }, []);
 
   return (
-    <main className="flex min-h-full items-center justify-center p-6">
-      <motion.section
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="w-full max-w-xl rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-6 shadow-[var(--shadow-panel)]"
-      >
-        <header className="mb-5 flex items-center gap-3 border-b border-[var(--border-subtle)] pb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-accent)] bg-[var(--bg-selected)] text-[var(--accent-primary)]">
-            <Box className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold text-[var(--text-primary)]">GitSync</h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Phase 1 Foundation Smoke Check — Dashboard arrives in Phase 2
-            </p>
-          </div>
-        </header>
+    <MotionConfig reducedMotion="user">
+      <div className="flex h-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        <TopBar
+          snapshot={snapshot}
+          onSelectRepo={() => setSelection({ kind: "node", nodeId: "git-repo" })}
+          onOpenActivity={() => openDrawer("activity")}
+          onOpenSettings={() => openDrawer("settings")}
+          onOpenExplorer={() => openDrawer("explorer")}
+          onOpenInspector={() => openDrawer("inspector")}
+        />
 
-        <section
-          aria-live="polite"
-          className="mb-5 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-panel-inset)] p-4"
-        >
-          <div className="mb-3 flex items-center justify-between">
-            <span className="flex items-center gap-2 text-xs font-medium tracking-wide text-[var(--text-secondary)] uppercase">
-              <Activity className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
-              Backend Health (/api/health)
-            </span>
-            <button
-              type="button"
-              onClick={() => void checkHealth()}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2.5 py-1 text-xs text-[var(--text-primary)] transition-colors hover:border-[var(--border-accent)] hover:bg-[var(--bg-hover)]"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Retry
-            </button>
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          {/* Desktop Left Explorer */}
+          <div className="hidden w-[240px] shrink-0 border-r border-[var(--border-subtle)] lg:block">
+            <SystemExplorer
+              snapshot={snapshot}
+              selection={selection}
+              onSelect={setSelection}
+              onOpenActivity={() => openDrawer("activity")}
+            />
           </div>
 
-          {health.kind === "loading" && (
-            <p className="text-sm text-[var(--text-secondary)]">Connecting to backend…</p>
-          )}
+          {/* Center Isometric Architecture */}
+          <ArchitectureCanvas
+            snapshot={snapshot}
+            selection={selection}
+            onSelectNode={(nodeId) => setSelection({ kind: "node", nodeId })}
+          />
 
-          {health.kind === "error" && (
-            <div className="flex items-start gap-2 text-sm text-[var(--status-failed)]">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{health.message}</span>
-            </div>
-          )}
-
-          {health.kind === "ok" && (
-            <div className="space-y-2 text-sm">
-              <div className="flex items-center gap-2 text-[var(--status-synced)]">
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                <span className="font-medium">Connected — status: {health.data.status}</span>
-              </div>
-              <dl className="grid grid-cols-2 gap-2 pt-1 font-[var(--font-mono)] text-xs text-[var(--text-secondary)]">
-                <div>mode: {health.data.mode}</div>
-                <div>uptimeSec: {health.data.uptimeSec}s</div>
-                <div>gitConnected: {String(health.data.gitConnected)}</div>
-                <div>dockerConnected: {String(health.data.dockerConnected)}</div>
-              </dl>
-            </div>
-          )}
-        </section>
-
-        <div>
-          <p className="mb-2 text-xs text-[var(--text-muted)]">Design tokens loaded</p>
-          <div className="grid grid-cols-5 gap-2">
-            {SWATCHES.map((swatch) => (
-              <div key={swatch.label} className="space-y-1 text-center">
-                <div
-                  className="h-7 rounded-[var(--radius-sm)] border border-[var(--border-subtle)]"
-                  style={{ backgroundColor: swatch.value }}
-                  title={`${swatch.label} (${swatch.hex})`}
-                />
-                <span className="block text-[10px] text-[var(--text-secondary)]">
-                  {swatch.label}
-                </span>
-              </div>
-            ))}
+          {/* Desktop Right Inspector */}
+          <div className="hidden w-[320px] shrink-0 border-l border-[var(--border-subtle)] xl:block">
+            <LiveInspector
+              snapshot={snapshot}
+              selection={selection}
+              onOpenActivity={() => openDrawer("activity")}
+            />
           </div>
         </div>
-      </motion.section>
-    </main>
+
+        <SimulatorBar
+          snapshot={snapshot}
+          onOpenConfigDraft={() => openDrawer("configDraft")}
+        />
+
+        {/* Responsive Mobile/Tablet Drawers */}
+        <Drawer
+          open={drawers.explorer}
+          onClose={() => closeDrawer("explorer")}
+          title="System Explorer"
+          side="left"
+        >
+          <SystemExplorer
+            snapshot={snapshot}
+            selection={selection}
+            onSelect={setSelection}
+            onOpenActivity={() => {
+              closeDrawer("explorer");
+              openDrawer("activity");
+            }}
+          />
+        </Drawer>
+
+        <Drawer
+          open={drawers.inspector}
+          onClose={() => closeDrawer("inspector")}
+          title="Live Inspector"
+          side="right"
+        >
+          <LiveInspector
+            snapshot={snapshot}
+            selection={selection}
+            onOpenActivity={() => {
+              closeDrawer("inspector");
+              openDrawer("activity");
+            }}
+          />
+        </Drawer>
+
+        {/* Feature Drawers */}
+        <ActivityDrawer
+          open={drawers.activity}
+          onClose={() => closeDrawer("activity")}
+          snapshot={snapshot}
+          filter={activityFilter}
+          onFilterChange={setActivityFilter}
+        />
+
+        <SettingsDrawer
+          open={drawers.settings}
+          onClose={() => closeDrawer("settings")}
+          snapshot={snapshot}
+          backendHealth={backendHealth}
+          backendError={backendError}
+        />
+
+        <ConfigDraftDrawer
+          open={drawers.configDraft}
+          onClose={() => closeDrawer("configDraft")}
+          snapshot={snapshot}
+        />
+      </div>
+    </MotionConfig>
   );
 }
 

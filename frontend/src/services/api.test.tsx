@@ -1,9 +1,7 @@
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchHealth } from "./api";
-import { App } from "../App";
 
-describe("frontend foundation", () => {
+describe("fetchHealth API client", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -49,12 +47,5 @@ describe("frontend foundation", () => {
     );
 
     await expect(fetchHealth()).rejects.toThrow("Invalid health response payload");
-  });
-
-  it("App renders Phase 1 smoke check markup cleanly", () => {
-    const html = renderToStaticMarkup(<App />);
-    expect(html).toContain("GitSync");
-    expect(html).toContain("Backend Health");
-    expect(html).toContain("Design tokens loaded");
   });
 });

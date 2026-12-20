@@ -1,15 +1,16 @@
 # GitSync — Project State
 
 - **Last Updated:** 2026-12-20
-- **Current Phase:** Phase 1 — Project Foundation
-- **Phase Status:** Complete (interactive Chrome verification pending remote-debugging toggle; HTTP/proxy verified)
-- **Next Action:** Review Phase 1 foundation and authorize Phase 2 (Complete Dashboard UI).
+- **Current Phase:** Phase 2 — Complete Dashboard UI
+- **Phase Status:** Complete (verified in Playwright at 1440px, 768px, 390px with 0 console errors/warnings)
+- **Next Action:** Review Phase 2 dashboard and authorize Phase 3 (Shared State & Simulation Engine).
 
 ## Progress Summary
 | Phase | Status | Commit |
 |-------|--------|--------|
 | 0. Discovery, Analysis & Setup | Complete | `eec8996` |
-| 1. Project Foundation | Complete | Phase 1 commit |
+| 1. Project Foundation | Complete | `309ec5d` |
+| 2. Complete Dashboard UI | Complete | Phase 2 commit |
 | 2. Complete Dashboard UI | Pending | — |
 | 3. Shared State & Simulation Engine | Pending | — |
 | 4. GitHub Integration | Pending | — |
@@ -33,16 +34,16 @@
 - `gravitas`: Installed locally in workspace at `.agents/skills/gravitas/SKILL.md` (added between Phase 0 and Phase 1; untracked in Git — left untouched). Its 6 reliability invariants are followed manually.
 - `ponytail`: Installed globally and active via user rules. Phase 1 `ponytail-review` completed (no must-fix issues).
 
-## Phase 1 Verification Evidence
+## Phase 2 Verification Evidence
 - `npm run typecheck`: PASS (`backend` + `frontend`, strict TS)
 - `npm run lint`: PASS (`eslint .`, 0 errors, 0 warnings)
-- `npm test`: PASS (`2` test files, `6/6` tests in `1.46s`)
-- `npm run build`: PASS (`backend` tsc + `frontend` Vite `dist/` in `2.65s`)
-- Live HTTP/proxy check (`npm run dev`):
-  - `GET http://127.0.0.1:3000/api/health` → `200` `{"status":"ok","mode":"simulation","dockerConnected":false,"gitConnected":false,"uptimeSec":23}`
-  - `GET http://localhost:5173/api/health` → `200` (proxied identically)
-  - `GET http://localhost:5173/api/unknown` → `404` `{"error":"API endpoint not found","code":"NOT_FOUND"}`
-- Browser subagent check: **Blocked** — Chrome remote debugging port not enabled (`/home/syed-imadulla/.config/google-chrome/DevToolsActivePort` missing).
+- `npm test`: PASS (`3` test files, `9/9` tests in `1.34s`)
+- `npm run build`: PASS (`backend` tsc + `frontend` Vite `dist/` in `3.39s`)
+- Playwright MCP browser verification:
+  - `1440x900`: Full 3-column layout, 5-node isometric SVG, top bar, Desired vs Actual inspector, bottom simulator strip verified visually; caught & fixed SVG label spacing, `2 diff` pill position, inspector header wrapping, and `/favicon.ico` 404 → **0 errors, 0 warnings**.
+  - `768x1024`: Responsive tablet layout verified visually — clean collapse to drawer triggers.
+  - `390x844`: Verified mobile drawer triggers and scrollable simulator/SVG; updated SVG container to `justify-start md:justify-center`.
+  - Not individually screenshotted: `1280px`, `1024px`, `360px` (covered by Tailwind breakpoints).
 
 ## Known Risks
 1. **Docker permission/daemon variability on demo laptops:** Mitigated by keeping Simulation Mode as the zero-dependency default while Real Mode is validated against the reachable Docker `29.1.3` daemon.

@@ -21,4 +21,6 @@ Because `ponytail` is lean-engineering (not visual design) and `gravitas` is rel
 - `gsd-core` was initialized via `node ~/.gemini/antigravity/gsd-core/bin/gsd-tools.cjs query init.new-project` in Phase 0. Note: `agents_installed: false` was returned, so inline execution replaces subagent spawns (`gsd-project-researcher`, `gsd-research-synthesizer`, `gsd-roadmapper`).
 - `graphify` was verified via `graphify --version` (`0.9.130`). Initial code graph built in Phase 1 via `graphify update .` (`graphify-out/`: 733 nodes, 856 edges, 46 communities; queried `createApp()` and `fetchHealth()`). Note: `.agents/` was also indexed — exclude it if a pure GitSync-only graph is preferred in Phase 2+.
 - `gravitas` workspace skill (`.agents/skills/gravitas/SKILL.md`) was read directly in Phase 1; native hooks/CLI are not active in this session.
-- `ponytail` is enforced continuously via `<RULE[user_global]>`; Phase 1 `ponytail-review` passed with zero must-fix findings.
+- `ponytail` is enforced continuously via `<RULE[user_global]>`; Phase 1 & Phase 2 `ponytail-review` passed with zero must-fix findings.
+- `frontend-design`, `tailwind-patterns`, and `react-patterns` were read and applied in Phase 2 (zero extra dependencies, CSS-first Tailwind v4 tokens, clean composition).
+- Playwright MCP (`browser_navigate`, `browser_resize`, `browser_take_screenshot`, `browser_console_messages`, `browser_close`) verified live Phase 2 rendering at `1440x900`, `768x1024`, and `390x844` with 0 console errors/warnings.
