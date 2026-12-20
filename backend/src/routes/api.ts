@@ -1,12 +1,15 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
+import { RealModeError, type RealReconciler } from "../services/docker/realReconciler.js";
 import type { EventPublisher } from "../services/events/eventPublisher.js";
 import type { GitService } from "../services/git/gitService.js";
-import type { SimulatorService } from "../services/simulator/simulatorService.js";
+import {
+  ValidationError,
+  type SimulatorService,
+} from "../services/simulator/simulatorService.js";
 import { ConflictError, type GitSyncStore } from "../services/state/GitSyncStore.js";
-import { ValidationError } from "../services/simulator/simulatorService.js";
 import type { ApiErrorResponse, HealthResponse } from "../types/api.js";
 
-function sendError(res: import("express").Response, err: unknown): void {
+function sendError(res: Response, err: unknown): void {
   if (err instanceof ValidationError) {
     const body: ApiErrorResponse = { error: err.message, code: "VALIDATION_ERROR" };
     res.status(400).json(body);
@@ -17,6 +20,11 @@ function sendError(res: import("express").Response, err: unknown): void {
     res.status(409).json(body);
     return;
   }
+  if (err instanceof RealModeError) {
+    const body: ApiErrorResponse = { error: err.message, code: "MODE_ERROR" };
+    res.status(409).json(body);
+    return;
+  }
   throw err;
 }
 
@@ -24,7 +32,8 @@ export function createApiRouter(
   store: GitSyncStore,
   simulator: SimulatorService,
   publisher: EventPublisher,
-  gitService: GitService
+  gitService: GitService,
+  realReconciler: RealReconciler
 ): Router {
   const router = Router();
 
@@ -65,7 +74,7 @@ export function createApiRouter(
     res.json({ activity });
   });
 
-  // Git integration endpoints (Desired State source; runtime stays simulated in Phase 4)
+  // Git integration endpoints
   router.get("/git/status", (_req, res) => {
     res.json(gitService.getStatus());
   });
@@ -83,26 +92,44 @@ export function createApiRouter(
     }
   });
 
+  // Docker inspection endpoint (Real Mode only)
+  router.post("/docker/inspect", async (_req, res, next) => {
+    try {
+      const snap = await realReconciler.inspect();
+      res.json(snap);
+    } catch (err) {
+      if (err instanceof RealModeError || err instanceof ConflictError) {
+        sendError(res, err);
+        return;
+      }
+      next(err);
+    }
+  });
+
   // Control endpoints
-  router.post("/mode", (req, res) => {
-    const mode = req.body?.mode;
-    if (mode === "simulation") {
-      res.json(store.getSnapshot());
-      return;
-    }
-    if (mode === "real") {
+  router.post("/mode", async (req, res, next) => {
+    try {
+      const mode = req.body?.mode;
+      if (mode === "simulation") {
+        res.json(realReconciler.switchToSimulationMode());
+        return;
+      }
+      if (mode === "real") {
+        res.json(await realReconciler.enableRealMode());
+        return;
+      }
       const body: ApiErrorResponse = {
-        error: "Real Deployment Mode is not available yet (Git and Docker adapters arrive in Phases 4 and 5).",
-        code: "MODE_ERROR",
+        error: "Mode must be 'simulation' or 'real'.",
+        code: "VALIDATION_ERROR",
       };
-      res.status(409).json(body);
-      return;
+      res.status(400).json(body);
+    } catch (err) {
+      if (err instanceof RealModeError || err instanceof ConflictError) {
+        sendError(res, err);
+        return;
+      }
+      next(err);
     }
-    const body: ApiErrorResponse = {
-      error: "Mode must be 'simulation' or 'real'.",
-      code: "VALIDATION_ERROR",
-    };
-    res.status(400).json(body);
   });
 
   router.post("/settings", (req, res) => {
@@ -121,10 +148,14 @@ export function createApiRouter(
 
   router.post("/reconcile", async (_req, res, next) => {
     try {
-      const snap = await simulator.reconcile("manual");
+      const mode = store.getSnapshot().controller.mode;
+      const snap =
+        mode === "real"
+          ? await realReconciler.reconcile("manual")
+          : await simulator.reconcile("manual");
       res.json(snap);
     } catch (err) {
-      if (err instanceof ConflictError || err instanceof ValidationError) {
+      if (err instanceof ConflictError || err instanceof ValidationError || err instanceof RealModeError) {
         sendError(res, err);
         return;
       }

@@ -68,9 +68,9 @@ function extractPort(file: string, portSpec: unknown, serviceName: string): numb
     throw new YamlValidationError(file, `Invalid port entry in service "${serviceName}".`);
   }
   const str = String(portSpec).trim();
-  const match = str.match(/^(\d{1,5})(?::(\d{1,5}))?$/);
+  const match = str.match(/^(?:127\.0\.0\.1:)?(\d{1,5})(?::(\d{1,5}))?$/);
   if (!match) {
-    throw new YamlValidationError(file, `Unsafe or invalid port format "${str}" in service "${serviceName}".`);
+    throw new YamlValidationError(file, `Unsafe or invalid port format "${str}" in service "${serviceName}". Only localhost bindings are allowed.`);
   }
   const port = Number.parseInt(match[2] ?? match[1]!, 10);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {

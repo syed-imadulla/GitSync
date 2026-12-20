@@ -1,9 +1,9 @@
 # GitSync — Project State
 
 - **Last Updated:** 2026-12-20
-- **Current Phase:** Phase 4 — Real Git & GitHub Integration
-- **Phase Status:** Complete (verified with real local Git repos, strict YAML/security tests, 20/20 tests passing)
-- **Next Action:** Review Phase 4 and authorize Phase 5 (Docker Deployment Integration).
+- **Current Phase:** Phase 5 — Real Docker Deployment Integration
+- **Phase Status:** Complete (verified live `v1.0.0 → v2.0.0` real Docker Compose deploy + 24/24 automated tests)
+- **Next Action:** Review Phase 5 and authorize Phase 6 (Continuous Reconciliation, Drift Detection & Self-Healing).
 
 ## Progress Summary
 | Phase | Status | Commit |
@@ -12,7 +12,8 @@
 | 1. Project Foundation | Complete | `309ec5d` |
 | 2. Complete Dashboard UI | Complete | `c8ca544` |
 | 3. Shared State & Simulation Engine | Complete | `5f7f499` |
-| 4. GitHub / Git Integration | Complete | Phase 4 commit |
+| 4. GitHub / Git Integration | Complete | `c4aa434` |
+| 5. Docker Deployment Integration | Complete | Phase 5 commit |
 | 2. Complete Dashboard UI | Pending | — |
 | 3. Shared State & Simulation Engine | Pending | — |
 | 4. GitHub Integration | Pending | — |
@@ -54,7 +55,18 @@
 4. **Isometric SVG polish effort:** Mitigated by designing a modular set of 5 reusable isometric SVG node components directly derived from the OS Visualized color tokens.
 
 ## Pending Work
-- Await user review of Phase 4 deliverables before beginning Phase 5 (Docker Deployment Integration).
+- Await user review of Phase 5 deliverables before beginning Phase 6 (Continuous Reconciliation, Drift Detection & Self-Healing).
+
+## Phase 5 Verification Evidence
+- `npm run typecheck`: PASS (`backend` + `frontend`, strict TS)
+- `npm run lint`: PASS (`eslint .`, 0 errors, 0 warnings)
+- `npm test`: PASS (`6` test files, `24/24` tests in `1.81s`) — includes `resolveAppRootDir`, Docker CLI allowlist security checks, NDJSON/JSON-array `compose ps` parser, container state/health/version mapping, plus all Phase 1–4 tests.
+- `npm run build`: PASS (`backend` tsc + `frontend` Vite `dist/` in `2.55s`).
+- Live Docker Compose E2E (`gitsync-demo`, Docker `29.1.3`, Compose `v2.40.3`):
+  1. Polled real Git `v1.0.0` → enabled Real Mode (`200`, `mode=real`, `actual.source=docker`)
+  2. Deployed `gitsync-web-app:1.0.0` → `200 synced`, `/version` returned `{"application":"GitSync Sample App","version":"1.0.0"}`
+  3. Repeated reconcile → `skipped` (no-op guard)
+  4. Committed real Git `v2.0.0` → polled `out_of_sync` → deployed `gitsync-web-app:2.0.0` → `200 synced`, `/version` returned `2.0.0`, `/health` returned `ok`.
 
 ## Phase 4 Verification Evidence
 - `npm run typecheck`: PASS (`backend` + `frontend`, strict TS)

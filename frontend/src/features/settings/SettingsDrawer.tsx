@@ -9,6 +9,7 @@ interface SettingsDrawerProps {
   snapshot: SystemSnapshot;
   backendHealth: HealthResponse | null;
   backendError: string | null;
+  onSetMode?: (mode: "simulation" | "real") => void;
 }
 
 export function SettingsDrawer({
@@ -17,6 +18,7 @@ export function SettingsDrawer({
   snapshot,
   backendHealth,
   backendError,
+  onSetMode,
 }: SettingsDrawerProps) {
   return (
     <Drawer
@@ -103,8 +105,34 @@ export function SettingsDrawer({
             </p>
           )}
           <p className="mt-2 text-[var(--text-muted)]">
-            Runtime stays simulated until Docker integration in Phase 5.
+            Runtime source: <span className="font-[var(--font-mono)] text-[var(--text-primary)]">{snapshot.actual.source}</span>
           </p>
+          {onSetMode && (
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => onSetMode("simulation")}
+                className={`flex-1 rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-[11px] font-medium ${
+                  snapshot.controller.mode === "simulation"
+                    ? "border-[var(--border-accent)] bg-[var(--bg-selected)] text-[var(--text-primary)]"
+                    : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                }`}
+              >
+                Simulation
+              </button>
+              <button
+                type="button"
+                onClick={() => onSetMode("real")}
+                className={`flex-1 rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-[11px] font-medium ${
+                  snapshot.controller.mode === "real"
+                    ? "border-[var(--border-accent)] bg-[var(--bg-selected)] text-[var(--text-primary)]"
+                    : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+                }`}
+              >
+                Real Docker
+              </button>
+            </div>
+          )}
         </section>
 
         <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-panel-inset)] p-3 text-xs">
