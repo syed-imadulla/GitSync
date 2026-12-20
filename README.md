@@ -9,8 +9,8 @@ GitSync is a Project-Based Learning (PBL) interactive GitOps platform that demon
 - **Real Deployment Mode:** Monitors a configured Git/GitHub configuration repository, validates YAML & Docker Compose manifests, applies safe deployments via Docker Compose, inspects live containers, and detects real runtime drift.
 
 ## Status
-**Phase 1 (Project Foundation) — Complete.**  
-Monorepo scaffolded (`frontend/` + `backend/`), strict TypeScript, Tailwind CSS v4 design tokens, Express `/api/health`, Vite proxy, ESLint, Vitest, and Graphify code graph are configured. The full dashboard begins in Phase 2.
+**Phase 3 (Shared State, Simulation Engine & UX Refinement) — Complete.**  
+Live backend-driven Simulation Mode is operational over Server-Sent Events (`GET /api/events`) with atomic JSON persistence, deterministic GitOps FSM, diff engine, no-op guard, drift injection, self-healing, failure simulation, rollback, reset, and Auto-Sync. Real GitHub/Docker integrations begin in Phases 4–5.
 
 ## Development Setup
 ```bash

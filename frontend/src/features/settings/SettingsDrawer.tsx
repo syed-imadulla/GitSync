@@ -23,7 +23,7 @@ export function SettingsDrawer({
       open={open}
       onClose={onClose}
       title="Settings & System Status"
-      subtitle="Runtime probe and Phase 2 operating boundary"
+      subtitle="Live simulation mode and operating boundaries"
       side="right"
     >
       <div className="space-y-4">

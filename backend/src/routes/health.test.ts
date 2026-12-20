@@ -1,22 +1,24 @@
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Server } from "node:http";
-import { createApp } from "../app.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createAppContext, type AppContext } from "../app.js";
 
 describe("GET /api/health", () => {
+  let ctx: AppContext;
   let server: Server;
   let baseUrl: string;
 
   beforeAll(async () => {
-    const app = createApp();
+    ctx = createAppContext({ stateFilePath: null, stepDelayMs: 0, enablePolling: false });
     await new Promise<void>((resolve) => {
-      server = app.listen(0, "127.0.0.1", () => resolve());
+      server = ctx.app.listen(0, "127.0.0.1", () => resolve());
     });
     const addr = server.address() as AddressInfo;
     baseUrl = `http://127.0.0.1:${addr.port}`;
   });
 
   afterAll(async () => {
+    ctx.dispose();
     await new Promise<void>((resolve, reject) => {
       server.close((err) => (err ? reject(err) : resolve()));
     });

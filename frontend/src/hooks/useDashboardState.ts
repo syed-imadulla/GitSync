@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import type { ActivityFilter, DashboardSelection } from "../types/dashboard";
 
-export type DrawerKey = "activity" | "settings" | "configDraft" | "explorer" | "inspector";
+export type DrawerKey = "activity" | "settings" | "demoTools" | "explorer" | "inspector";
 
 export function useDashboardState() {
   const [selection, setSelection] = useState<DashboardSelection>({
@@ -12,7 +12,7 @@ export function useDashboardState() {
   const [drawers, setDrawers] = useState<Record<DrawerKey, boolean>>({
     activity: false,
     settings: false,
-    configDraft: false,
+    demoTools: false,
     explorer: false,
     inspector: false,
   });

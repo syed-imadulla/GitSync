@@ -36,7 +36,7 @@ export function ActivityDrawer({
       open={open}
       onClose={onClose}
       title="Activity Timeline"
-      subtitle="Preview events (live SSE stream connects in Phase 3)"
+      subtitle="Live events streamed from GitSync backend (SSE)"
       side="right"
     >
       <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Filter activity events">
@@ -90,7 +90,7 @@ export function ActivityDrawer({
                   {evt.message}
                 </p>
                 <div className="mt-1.5 flex items-center gap-2 font-[var(--font-mono)] text-[10px] text-[var(--text-muted)]">
-                  <span>source: preview</span>
+                  <span>mode: {evt.mode}</span>
                   {evt.nodeId && <span>· node: {evt.nodeId}</span>}
                 </div>
               </li>
