@@ -1,0 +1,12 @@
+{
+  "project": "GitSync",
+  "mode": "phased",
+  "commit_docs": true,
+  "graphify": {
+    "enabled": true
+  },
+  "workflow": {
+    "auto_advance": false,
+    "require_phase_approval": true
+  }
+}

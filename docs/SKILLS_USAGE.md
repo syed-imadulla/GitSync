@@ -1,0 +1,24 @@
+# GitSync — Skills Usage & Verification
+
+This document records the **actual verified status, capabilities, and constraints** of the four skills referenced in the project prompt (checked 2026-12-20).
+
+## Summary Matrix
+
+| Skill | Installed Status | Actual Verified Capability | Planned Role in GitSync |
+|-------|------------------|----------------------------|-------------------------|
+| **gsd-core** (`1.14.0`) | Installed at `~/.gemini/antigravity/gsd-core/` (+ `gsd-*` skills). Named subagents are **not** installed. | Phased planning, `.planning/` memory (`PROJECT.md`, `REQUIREMENTS.md`, `ROADMAP.md`, `STATE.md`), `gsd-tools.cjs` queries, phase execution/verification discipline. | Project charter, roadmap, phase tracking, state updates, completion gates across Phases 0–8 (run inline without named GSD subagents). |
+| **graphify** (`0.9.130`) | Globally installed (CLI on `PATH`, `graphify` + `gsd-graphify` skills). | AST-based code knowledge graph (free, no API key), semantic extraction for docs/images, god nodes, community detection, `query`/`path`/`explain`, interactive HTML + `GRAPH_REPORT.md`. | Deferred during Phase 0 (no source code yet). Build/update code graph starting Phase 1/3 to map frontend↔backend dependencies, state flow, and impact analysis before refactors. |
+| **gravitas** | **NOT installed** in `~/.gemini/config/skills/` or on `PATH`. Local repo found at `/home/syed-imadulla/Desktop/FLOVA/Gravitas`. | Engineering reliability runtime (6 invariants: ground before mutating, stay in declared scope, completion needs evidence, never exact-retry a failure, satisfy the contract, say what you can't verify). **Not** a UI/design skill. | Native hooks/CLI cannot be invoked automatically. Its 6 invariants are adopted manually as process discipline (read before edit, scoped diffs, fresh test output before claiming done, honest limitations). |
+| **ponytail** | Globally installed (`ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-debt`) and **active via global user rules**. | Lazy senior dev mode: smallest complete change, YAGNI, zero unnecessary abstractions/dependencies, reuse existing code, one test/self-check for new non-trivial logic, code review & repo audit. **Not** a frontend/design skill. | Active across every phase to keep architecture lean, avoid bloat/over-engineering, and run `ponytail-audit` / `ponytail-review` in Phase 7 (QA & cleanup). |
+
+## Complementary Installed Skills (Available When Needed)
+Because `ponytail` is lean-engineering (not visual design) and `gravitas` is reliability discipline (not installed as plugin), the following **already installed** skills may assist where appropriate:
+- `frontend-design` / `tailwind-patterns` / `react-patterns` — Phase 2 UI implementation (warm-dark theme, component structure, Tailwind v4 tokens).
+- `clean-code` — Code clarity checks when needed.
+
+## Verification & Invocation Notes
+- **Never claim a skill was invoked if it was not.**
+- `gsd-core` was initialized via `node ~/.gemini/antigravity/gsd-core/bin/gsd-tools.cjs query init.new-project` in Phase 0. Note: `agents_installed: false` was returned, so inline execution replaces subagent spawns (`gsd-project-researcher`, `gsd-research-synthesizer`, `gsd-roadmapper`).
+- `graphify` was verified via `graphify --version` (`0.9.130`). It is enabled in `.planning/config.json` (`"graphify": { "enabled": true }`) so `/gsd-graphify build` can run once source files exist in Phase 1+.
+- `gravitas` plugin hooks are **not** installed or active; do not install external plugins without user approval.
+- `ponytail` is enforced continuously via `<RULE[user_global]>`.

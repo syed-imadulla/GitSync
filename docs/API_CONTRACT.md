@@ -1,0 +1,74 @@
+# GitSync — API Contract
+
+Base URL: `/api` (proxied by Vite in development).
+Content-Type: `application/json` (except SSE endpoint `text/event-stream`).
+
+## 1. Error Response Format
+```json
+{
+  "error": "Human-readable message",
+  "code": "CONFLICT | VALIDATION_ERROR | MODE_ERROR | GIT_ERROR | DOCKER_ERROR | INTERNAL_ERROR"
+}
+```
+
+## 2. Read & Stream Endpoints
+
+| Method | Path | Purpose | Response |
+|--------|------|---------|----------|
+| `GET` | `/api/health` | Liveness + dependency summary | `{ status: "ok", mode, dockerConnected, gitConnected, uptimeSec }` |
+| `GET` | `/api/state` | Full current `SystemSnapshot` | `SystemSnapshot` |
+| `GET` | `/api/events` | Real-time Server-Sent Events stream | SSE stream (`snapshot`, `activity`, `heartbeat`) |
+| `GET` | `/api/commits` | Recent commit history | `{ commits: GitCommitInfo[] }` |
+| `GET` | `/api/deployments` | Deployment history | `{ deployments: DeploymentRecord[] }` |
+| `GET` | `/api/activity` | Activity log (optional `?category=`) | `{ activity: ActivityEvent[] }` |
+
+### SSE Event Format (`GET /api/events`)
+- Initial event on connect:
+  ```text
+  event: snapshot
+  data: <JSON SystemSnapshot>
+  ```
+- Subsequent state changes:
+  ```text
+  event: snapshot
+  data: <JSON SystemSnapshot>
+  ```
+- Keep-alive every 15s:
+  ```text
+  event: heartbeat
+  data: {"ts":"2026-12-20T10:30:00.000Z"}
+  ```
+Sending full `SystemSnapshot` on transitions keeps the frontend dead simple, eliminates missed-delta desync bugs, and stays tiny (< 30KB with bounded history).
+
+## 3. Control & Mode Endpoints
+
+| Method | Path | Request Body | Purpose |
+|--------|------|--------------|---------|
+| `POST` | `/api/mode` | `{ "mode": "simulation" \| "real" }` | Switch operating mode cleanly (rejects `real` if prerequisites fail with descriptive message) |
+| `POST` | `/api/settings` | `{ "autoSync"?: boolean, "pollIntervalMs"?: number, "simulateNextFailure"?: boolean }` | Update safe controller toggles |
+| `POST` | `/api/reconcile` | `{ "trigger"?: "manual" }` | Run GitOps detect → diff → reconcile cycle (`409` if busy) |
+| `POST` | `/api/rollback` | `{ "commitSha"?: string }` | Roll back to specified or previous stable commit |
+
+## 4. Simulation Endpoints (Valid only when `mode === "simulation"`)
+
+| Method | Path | Request Body | Purpose |
+|--------|------|--------------|---------|
+| `POST` | `/api/simulate/commit` | `{ "version": "1.2.0", "replicas"?: 2, "env"?: { ... }, "message"?: "..." }` | Update simulated Desired State & create simulated commit |
+| `POST` | `/api/simulate/drift` | `{ "field": "version" \| "replicas" \| "status", "value": "..." }` | Mutate simulated Actual State to demonstrate drift |
+| `POST` | `/api/simulate/heal` | `{}` | Trigger self-healing reconciliation back to Desired State |
+| `POST` | `/api/simulate/reset` | `{}` | Reset simulation to clean baseline `v1.0.0` |
+
+## 5. Real-Mode Repository & Drift Endpoints (Valid only when `mode === "real"`)
+
+| Method | Path | Request Body | Purpose |
+|--------|------|--------------|---------|
+| `POST` | `/api/git/poll` | `{}` | Fetch/inspect configured Git repo and refresh Desired State |
+| `POST` | `/api/docker/inspect` | `{}` | Refresh Actual State from `docker compose ps --format json` |
+
+## 6. Validation Rules
+- `version`: semver-like safe token (`/^[0-9a-zA-Z._-]{1,32}$/`).
+- `replicas`: integer `1..5`.
+- `env`: max 20 keys, alphanumeric/underscore key names, string values ≤ 256 chars.
+- `pollIntervalMs`: integer `3000..60000`.
+- `commitSha`: hex string (`/^[0-9a-f]{7,40}$/`).
+- All simulation endpoints return `409 MODE_ERROR` when called in `real` mode.
