@@ -134,6 +134,20 @@ export interface ActivityEvent {
   details?: Record<string, string | number | boolean>;
 }
 
+export interface GitSourceStatus {
+  configured: boolean;
+  connected: boolean;
+  sourceType: "none" | "local" | "github";
+  repository: string | null;
+  branch: string | null;
+  latestSha: string | null;
+  lastCheckedAt: string | null;
+  lastUpdatedAt: string | null;
+  hasUncommittedChanges: boolean;
+  authConfigured: boolean;
+  error: string | null;
+}
+
 export interface SystemSnapshot {
   revision: number;
   isPreview: boolean;
@@ -149,6 +163,7 @@ export interface SystemSnapshot {
     dockerConnected: boolean;
     repoConfigured: boolean;
     repoPathLabel: string;
+    gitStatus?: GitSourceStatus;
   };
 }
 

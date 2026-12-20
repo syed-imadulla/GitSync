@@ -54,14 +54,56 @@ export function SettingsDrawer({
 
         <section className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-panel-inset)] p-3 text-xs">
           <h3 className="mb-2 text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
-            Repository Boundary
+            Git Repository Status
           </h3>
-          <p className="font-[var(--font-mono)] text-[11px] text-[var(--cream-highlight)]">
-            {snapshot.system.repoPathLabel}
-          </p>
-          <p className="mt-1.5 text-[var(--text-secondary)]">
-            Real GitHub polling arrives in Phase 4. Docker Compose deployments arrive in Phase 5.
-            Operating-mode switching is disabled in Phase 2.
+          {snapshot.system.gitStatus ? (
+            <dl className="space-y-1 text-[11px] text-[var(--text-secondary)]">
+              <div className="flex justify-between gap-2">
+                <span>Source type</span>
+                <span className="font-[var(--font-mono)] text-[var(--text-primary)]">
+                  {snapshot.system.gitStatus.sourceType === "github"
+                    ? "GitHub HTTPS"
+                    : snapshot.system.gitStatus.sourceType === "local"
+                      ? "Local Git"
+                      : "Not configured"}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>Connected</span>
+                <span className="font-[var(--font-mono)] text-[var(--text-primary)]">
+                  {String(snapshot.system.gitStatus.connected)}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>Branch</span>
+                <span className="font-[var(--font-mono)] text-[var(--text-primary)]">
+                  {snapshot.system.gitStatus.branch ?? "—"}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>Token configured</span>
+                <span className="font-[var(--font-mono)] text-[var(--text-primary)]">
+                  {snapshot.system.gitStatus.authConfigured ? "yes (hidden)" : "no"}
+                </span>
+              </div>
+              {snapshot.system.gitStatus.hasUncommittedChanges && (
+                <p className="mt-2 rounded-[var(--radius-sm)] border border-[#6e562b] bg-[#312819] p-2 text-[var(--status-drifted)]">
+                  Uncommitted changes detected in local repo. GitSync only reads committed revisions.
+                </p>
+              )}
+              {snapshot.system.gitStatus.error && (
+                <p className="mt-2 rounded-[var(--radius-sm)] border border-[#6e3730] bg-[#321f1c] p-2 text-[var(--status-failed)]">
+                  {snapshot.system.gitStatus.error}
+                </p>
+              )}
+            </dl>
+          ) : (
+            <p className="font-[var(--font-mono)] text-[11px] text-[var(--cream-highlight)]">
+              {snapshot.system.repoPathLabel}
+            </p>
+          )}
+          <p className="mt-2 text-[var(--text-muted)]">
+            Runtime stays simulated until Docker integration in Phase 5.
           </p>
         </section>
 

@@ -56,6 +56,7 @@ export const gitSyncApi = {
   rollback: (commitSha?: string) =>
     postJson<SystemSnapshot>("/api/rollback", commitSha ? { commitSha } : {}, "Rollback failed"),
   reset: () => postJson<SystemSnapshot>("/api/simulate/reset", {}, "Reset failed"),
+  pollGit: () => postJson<SystemSnapshot>("/api/git/poll", {}, "Git poll failed"),
   updateSettings: (input: { autoSync?: boolean; pollIntervalMs?: number; simulateNextFailure?: boolean }) =>
     postJson<SystemSnapshot>("/api/settings", input, "Failed to update settings"),
 };

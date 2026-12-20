@@ -9,8 +9,14 @@ GitSync is a Project-Based Learning (PBL) interactive GitOps platform that demon
 - **Real Deployment Mode:** Monitors a configured Git/GitHub configuration repository, validates YAML & Docker Compose manifests, applies safe deployments via Docker Compose, inspects live containers, and detects real runtime drift.
 
 ## Status
-**Phase 3 (Shared State, Simulation Engine & UX Refinement) — Complete.**  
-Live backend-driven Simulation Mode is operational over Server-Sent Events (`GET /api/events`) with atomic JSON persistence, deterministic GitOps FSM, diff engine, no-op guard, drift injection, self-healing, failure simulation, rollback, reset, and Auto-Sync. Real GitHub/Docker integrations begin in Phases 4–5.
+**Phase 4 (Real Git & GitHub Integration) — Complete.**  
+Real local Git and HTTPS GitHub repository polling, strict YAML validation (`gitsync.yaml` + `docker-compose.yml`), SHA-locked config reads, and **Live Git · Simulated Runtime** separation are live. Docker deployment execution arrives in Phase 5.
+
+### Bootstrap the Sample GitOps Config Repo
+```bash
+node scripts/bootstrap-sample-repo.mjs
+```
+This creates an isolated, gitignored standalone repository at `examples/sample-config-repo/` from the tracked `examples/sample-config-template/` directory. Set `GITSYNC_REPO_PATH=./examples/sample-config-repo` (or `GITSYNC_REPO_URL=https://github.com/<owner>/<repo>.git` + optional backend-only `GITHUB_TOKEN`) in `.env`.
 
 ## Development Setup
 ```bash

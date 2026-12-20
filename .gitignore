@@ -15,3 +15,6 @@ graphify-out/
 
 # Playwright MCP temporary screenshots/logs
 .playwright-mcp/
+
+# Standalone sample GitOps config repository (bootstrapped from sample-config-template/)
+examples/sample-config-repo/

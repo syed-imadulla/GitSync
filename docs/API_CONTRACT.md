@@ -58,12 +58,15 @@ Sending full `SystemSnapshot` on transitions keeps the frontend dead simple, eli
 | `POST` | `/api/simulate/heal` | `{}` | Trigger self-healing reconciliation back to Desired State |
 | `POST` | `/api/simulate/reset` | `{}` | Reset simulation to clean baseline `v1.0.0` |
 
-## 5. Real-Mode Repository & Drift Endpoints (Valid only when `mode === "real"`)
+## 5. Git Integration Endpoints (Source/Runtime Separation)
+Git polling works whenever `GITSYNC_REPO_PATH` or `GITSYNC_REPO_URL` is configured, even while runtime stays simulated (Docker arrives in Phase 5).
 
 | Method | Path | Request Body | Purpose |
 |--------|------|--------------|---------|
-| `POST` | `/api/git/poll` | `{}` | Fetch/inspect configured Git repo and refresh Desired State |
-| `POST` | `/api/docker/inspect` | `{}` | Refresh Actual State from `docker compose ps --format json` |
+| `GET` | `/api/git/status` | — | Return safe `GitSourceStatus` (type, connected, branch, SHA, uncommitted warning, auth boolean, error) |
+| `POST` | `/api/git/poll` | `{}` | Fetch/inspect configured Git repo by committed SHA, validate YAML, update Desired State (`409` if busy) |
+
+When `desired.source === "git"`, `POST /api/simulate/commit` returns `409 MODE_ERROR` so simulated commits never silently overwrite real Git configuration.
 
 ## 6. Validation Rules
 - `version`: semver-like safe token (`/^[0-9a-zA-Z._-]{1,32}$/`).

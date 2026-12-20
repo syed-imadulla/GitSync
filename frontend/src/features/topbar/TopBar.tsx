@@ -69,7 +69,9 @@ export function TopBar({
       {/* Right: One global status + Sync Now + Activity + Settings */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <span className="hidden rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel-inset)] px-2 py-0.5 font-[var(--font-mono)] text-[10px] tracking-wide text-[var(--accent-secondary)] uppercase sm:inline">
-          {controller.mode}
+          {snapshot.desired.source === "git"
+            ? "LIVE GIT · SIM RUNTIME"
+            : controller.mode}
         </span>
 
         <Badge tone={statusMeta.tone} label={statusMeta.label} compact />

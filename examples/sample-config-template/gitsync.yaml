@@ -1,0 +1,9 @@
+apiVersion: gitsync/v1
+application: web-app
+environment: production
+version: "1.0.0"
+services:
+  web-app:
+    role: app
+  redis:
+    role: infra

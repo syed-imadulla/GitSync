@@ -141,6 +141,7 @@ export function App() {
         <SimulatorBar
           snapshot={snapshot}
           onCommit={(version) => void runAction(() => gitSyncApi.commit({ version }))}
+          onPollGit={() => void runAction(() => gitSyncApi.pollGit())}
           onSync={() => void runAction(() => gitSyncApi.reconcile())}
           onOpenDemoTools={() => openDrawer("demoTools")}
         />

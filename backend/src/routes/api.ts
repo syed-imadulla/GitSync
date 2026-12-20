@@ -1,5 +1,6 @@
 import { Router } from "express";
 import type { EventPublisher } from "../services/events/eventPublisher.js";
+import type { GitService } from "../services/git/gitService.js";
 import type { SimulatorService } from "../services/simulator/simulatorService.js";
 import { ConflictError, type GitSyncStore } from "../services/state/GitSyncStore.js";
 import { ValidationError } from "../services/simulator/simulatorService.js";
@@ -22,7 +23,8 @@ function sendError(res: import("express").Response, err: unknown): void {
 export function createApiRouter(
   store: GitSyncStore,
   simulator: SimulatorService,
-  publisher: EventPublisher
+  publisher: EventPublisher,
+  gitService: GitService
 ): Router {
   const router = Router();
 
@@ -61,6 +63,24 @@ export function createApiRouter(
     const activity =
       category && category !== "all" ? all.filter((e) => e.category === category) : all;
     res.json({ activity });
+  });
+
+  // Git integration endpoints (Desired State source; runtime stays simulated in Phase 4)
+  router.get("/git/status", (_req, res) => {
+    res.json(gitService.getStatus());
+  });
+
+  router.post("/git/poll", async (_req, res, next) => {
+    try {
+      const snap = await gitService.poll();
+      res.json(snap);
+    } catch (err) {
+      if (err instanceof ConflictError || err instanceof ValidationError) {
+        sendError(res, err);
+        return;
+      }
+      next(err);
+    }
   });
 
   // Control endpoints
@@ -129,6 +149,15 @@ export function createApiRouter(
   // Simulation endpoints
   router.post("/simulate/commit", (req, res) => {
     try {
+      if (store.getSnapshot().desired.source === "git") {
+        const errBody: ApiErrorResponse = {
+          error:
+            "Desired State is currently driven by a real Git repository. Commit changes in the Git repository instead of using simulated commits.",
+          code: "MODE_ERROR",
+        };
+        res.status(409).json(errBody);
+        return;
+      }
       const body = (req.body ?? {}) as Record<string, unknown>;
       if (typeof body.version !== "string") {
         throw new ValidationError("version is required and must be a string.");
