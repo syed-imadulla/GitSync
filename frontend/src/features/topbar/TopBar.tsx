@@ -52,7 +52,7 @@ export function TopBar({
           </svg>
         </div>
 
-        <span className="truncate text-sm font-semibold tracking-tight text-[var(--text-primary)]">
+        <span className="hidden truncate text-sm font-semibold tracking-tight text-[var(--text-primary)] min-[400px]:inline">
           GitSync
         </span>
 
