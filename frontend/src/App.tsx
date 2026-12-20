@@ -216,6 +216,7 @@ export function App() {
           }}
           backendError={connection === "error" ? errorMessage : null}
           onSetMode={(mode) => void runAction(() => gitSyncApi.setMode(mode))}
+          onUnpinGit={() => void runAction(() => gitSyncApi.unpinGit())}
         />
 
         {connection === "live" && (

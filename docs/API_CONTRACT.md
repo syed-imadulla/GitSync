@@ -47,7 +47,8 @@ Sending full `SystemSnapshot` on transitions keeps the frontend dead simple, eli
 | `POST` | `/api/mode` | `{ "mode": "simulation" \| "real" }` | Switch operating mode cleanly (rejects `real` if prerequisites fail with descriptive message) |
 | `POST` | `/api/settings` | `{ "autoSync"?: boolean, "pollIntervalMs"?: number, "simulateNextFailure"?: boolean }` | Update safe controller toggles |
 | `POST` | `/api/reconcile` | `{ "trigger"?: "manual" }` | Run GitOps detect → diff → reconcile cycle (`409` if busy) |
-| `POST` | `/api/rollback` | `{ "commitSha"?: string }` | Roll back to specified or previous stable commit |
+| `POST` | `/api/rollback` | `{ "commitSha"?: string }` | Mode-routed rollback: `simulator.rollback()` in `simulation`, `realReconciler.rollback()` (with Git revision pinning) in `real` |
+| `POST` | `/api/git/unpin` | `{}` | Release active rollback revision pin and resume tracking the configured branch |
 
 ## 4. Simulation Endpoints (Valid only when `mode === "simulation"`)
 

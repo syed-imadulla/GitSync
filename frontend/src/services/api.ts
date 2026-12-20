@@ -57,6 +57,7 @@ export const gitSyncApi = {
     postJson<SystemSnapshot>("/api/rollback", commitSha ? { commitSha } : {}, "Rollback failed"),
   reset: () => postJson<SystemSnapshot>("/api/simulate/reset", {}, "Reset failed"),
   pollGit: () => postJson<SystemSnapshot>("/api/git/poll", {}, "Git poll failed"),
+  unpinGit: () => postJson<SystemSnapshot>("/api/git/unpin", {}, "Failed to resume branch tracking"),
   setMode: (mode: "simulation" | "real") =>
     postJson<SystemSnapshot>("/api/mode", { mode }, "Mode switch failed"),
   inspectDocker: () => postJson<SystemSnapshot>("/api/docker/inspect", {}, "Docker inspect failed"),

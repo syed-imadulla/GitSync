@@ -1,6 +1,7 @@
 import type { SystemSnapshot } from "../../types/domain.js";
-import type { DockerService } from "./dockerService.js";
+import type { GitService } from "../git/gitService.js";
 import type { GitSyncStore } from "../state/GitSyncStore.js";
+import type { DockerService } from "./dockerService.js";
 
 export class RealModeError extends Error {
   readonly code = "MODE_ERROR" as const;
@@ -9,10 +10,12 @@ export class RealModeError extends Error {
 export class RealReconciler {
   private readonly store: GitSyncStore;
   private readonly docker: DockerService;
+  private readonly git: GitService;
 
-  constructor(store: GitSyncStore, docker: DockerService) {
+  constructor(store: GitSyncStore, docker: DockerService, git: GitService) {
     this.store = store;
     this.docker = docker;
+    this.git = git;
   }
 
   async enableRealMode(): Promise<SystemSnapshot> {
@@ -271,6 +274,161 @@ export class RealReconciler {
             severity: "error",
             nodeId: "deployer",
             message: `Docker deployment failed: ${message}`,
+          });
+        });
+      }
+    });
+  }
+
+  /**
+   * Real-mode rollback using Option A (Git revision pinning).
+   * Never calls simulator.rollback(). Verifies Docker runtime before reporting success.
+   */
+  async rollback(commitSha?: string): Promise<SystemSnapshot> {
+    return this.store.runExclusive(async () => {
+      const started = Date.now();
+      const before = this.store.getSnapshot();
+      if (before.controller.mode !== "real") {
+        throw new RealModeError("Real Docker rollback requires Real Deployment Mode.");
+      }
+      if (before.desired.source !== "git") {
+        throw new RealModeError("Desired State must come from a real Git repository.");
+      }
+
+      const avail = await this.docker.checkAvailability();
+      if (!avail.available) {
+        throw new RealModeError(`Docker is unavailable: ${avail.reason ?? "daemon unreachable"}`);
+      }
+
+      let targetSha = commitSha?.trim();
+      if (targetSha !== undefined && !/^[0-9a-f]{7,40}$/i.test(targetSha)) {
+        throw new RealModeError("Invalid rollback commitSha: expected 7-40 hexadecimal characters.");
+      }
+
+      if (!targetSha) {
+        const previousGood = before.deployments.find(
+          (d) => d.status === "succeeded" && d.commitSha !== before.desired.commit.shortSha
+        );
+        const fallbackCommit = before.commits.find(
+          (c) => c.source === "git" && c.sha !== before.desired.commit.sha
+        );
+        targetSha = previousGood?.commitSha ?? fallbackCommit?.sha;
+      }
+
+      if (!targetSha) {
+        throw new RealModeError("No previous known-good Git commit available for rollback.");
+      }
+
+      // Resolve and strictly validate historical Git commit BEFORE mutating state or Docker.
+      const targetDesired = await this.git.loadDesiredStateForCommit(targetSha);
+      const fromVersion = before.actual.appVersion;
+      const toVersion = targetDesired.appVersion;
+      const shortSha = targetDesired.commit.shortSha;
+
+      this.store.mutate((draft) => {
+        draft.snapshot.controller.phase = "rolling_back";
+        draft.snapshot.controller.syncStatus = "syncing";
+        draft.snapshot.controller.lastError = null;
+        draft.snapshot.controller.activeMessage = `Rolling back Docker runtime to commit ${shortSha} (v${toVersion})...`;
+        this.store.appendActivityInternal({
+          category: "rollback",
+          severity: "warning",
+          nodeId: "deployer",
+          message: `Real Docker rollback started to commit ${shortSha} (v${toVersion}).`,
+        });
+      });
+
+      try {
+        const postObserved = await this.docker.deploy(targetDesired);
+        const postApp = postObserved.services.find((s) => s.role === "app");
+        const verified =
+          !postObserved.driftDetected &&
+          postApp?.containerStatus === "running" &&
+          postApp.health === "healthy" &&
+          postApp.version === toVersion;
+
+        return this.store.mutate((draft) => {
+          const nowIso = new Date().toISOString();
+          draft.snapshot.actual = postObserved;
+          draft.snapshot.system.dockerConnected = true;
+
+          if (verified) {
+            draft.snapshot.desired = targetDesired;
+            draft.commitConfigs[targetDesired.commit.sha] = structuredClone(targetDesired);
+            draft.snapshot.system.gitStatus.pinnedCommitSha = targetDesired.commit.sha;
+            draft.snapshot.controller.phase = "synced";
+            draft.snapshot.controller.syncStatus = "synced";
+            draft.snapshot.controller.lastReconciledAt = nowIso;
+            draft.snapshot.controller.lastError = null;
+            draft.snapshot.controller.activeMessage = `Pinned to historical commit ${shortSha} (v${toVersion}). Branch tracking paused until resumed.`;
+            this.store.appendDeploymentInternal({
+              trigger: "rollback",
+              commitSha: shortSha,
+              fromVersion,
+              toVersion,
+              status: "rolled_back",
+              durationMs: Date.now() - started,
+              summary: `Real Docker rollback verified and pinned to ${shortSha} (v${toVersion}).`,
+            });
+            this.store.appendActivityInternal({
+              category: "rollback",
+              severity: "success",
+              nodeId: "docker-runtime",
+              message: `Real Docker rollback succeeded: running v${toVersion}, pinned to ${shortSha}.`,
+            });
+          } else {
+            const reason =
+              postObserved.driftReasons[0] ??
+              `Rollback verification failed: expected healthy v${toVersion}, observed v${postObserved.appVersion}.`;
+            draft.snapshot.controller.phase = "failed";
+            draft.snapshot.controller.syncStatus = "failed";
+            draft.snapshot.controller.lastError = reason;
+            draft.snapshot.controller.activeMessage = "The rollback could not be completed.";
+            this.store.appendDeploymentInternal({
+              trigger: "rollback",
+              commitSha: shortSha,
+              fromVersion,
+              toVersion,
+              status: "failed",
+              durationMs: Date.now() - started,
+              summary: `Real Docker rollback verification failed: ${reason}`,
+              error: reason,
+            });
+            this.store.appendActivityInternal({
+              category: "error",
+              severity: "error",
+              nodeId: "docker-runtime",
+              message: reason,
+            });
+          }
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Real Docker rollback failed.";
+        // Best-effort runtime re-inspection so partial Docker changes are reported truthfully.
+        const fallbackObserved = await this.docker.inspectRuntime(before.desired).catch(() => null);
+        return this.store.mutate((draft) => {
+          if (fallbackObserved) {
+            draft.snapshot.actual = fallbackObserved;
+          }
+          draft.snapshot.controller.phase = "failed";
+          draft.snapshot.controller.syncStatus = "failed";
+          draft.snapshot.controller.lastError = message;
+          draft.snapshot.controller.activeMessage = "The rollback could not be completed.";
+          this.store.appendDeploymentInternal({
+            trigger: "rollback",
+            commitSha: shortSha,
+            fromVersion,
+            toVersion,
+            status: "failed",
+            durationMs: Date.now() - started,
+            summary: `Real Docker rollback failed: ${message}`,
+            error: message,
+          });
+          this.store.appendActivityInternal({
+            category: "error",
+            severity: "error",
+            nodeId: "deployer",
+            message: `Real Docker rollback failed: ${message}`,
           });
         });
       }

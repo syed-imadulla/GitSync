@@ -117,7 +117,9 @@ export function DemoToolsDrawer({
               className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-accent)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
             >
               <RotateCcw className="h-3.5 w-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
-              Rollback to Previous Commit
+              {snapshot.controller.mode === "real"
+                ? "Rollback Real Docker (Pin Previous Commit)"
+                : "Rollback Simulated Stack"}
             </button>
           </div>
         </section>

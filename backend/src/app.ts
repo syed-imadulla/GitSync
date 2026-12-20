@@ -47,7 +47,6 @@ export function createAppContext(options?: AppOptions): AppContext {
   const publisher = new EventPublisher(options?.heartbeatMs ?? 15000);
   const simulator = new SimulatorService(store, { stepDelayMs: options?.stepDelayMs ?? 300 });
   const dockerService = new DockerService({ appRootDir });
-  const realReconciler = new RealReconciler(store, dockerService);
   const gitService = new GitService(store, simulator, {
     appRootDir,
     repoPath: options?.gitRepoPath ?? process.env.GITSYNC_REPO_PATH,
@@ -55,6 +54,7 @@ export function createAppContext(options?: AppOptions): AppContext {
     branch: options?.gitBranch ?? process.env.GITSYNC_REPO_BRANCH,
     githubToken: options?.githubToken ?? process.env.GITHUB_TOKEN,
   });
+  const realReconciler = new RealReconciler(store, dockerService, gitService);
 
   const unsubscribe = store.subscribe((snapshot) => {
     publisher.broadcastSnapshot(snapshot);

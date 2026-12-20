@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import type { GitCommitInfo, GitSourceStatus, SystemSnapshot } from "../../types/domain.js";
+import type { DesiredState, GitCommitInfo, GitSourceStatus, SystemSnapshot } from "../../types/domain.js";
 import { computeDiff, isStateSynced } from "../state/diffEngine.js";
 import { ConflictError, type GitSyncStore } from "../state/GitSyncStore.js";
 import type { SimulatorService } from "../simulator/simulatorService.js";
@@ -54,6 +54,62 @@ export class GitService {
     return this.store.getSnapshot().system.gitStatus;
   }
 
+  /**
+   * Loads and strictly validates a specific historical Git commit (used by Real Mode rollback).
+   */
+  async loadDesiredStateForCommit(shaOrShort: string): Promise<DesiredState> {
+    if (!/^[0-9a-f]{7,40}$/i.test(shaOrShort.trim())) {
+      throw new Error("commitSha must be a 7-40 character hexadecimal Git SHA.");
+    }
+    if (!this.isConfigured()) {
+      throw new Error("No Git repository is configured.");
+    }
+
+    const source = await this.resolveRepository();
+    const resolvedOut = await runGit(
+      ["rev-parse", "--verify", `${shaOrShort.trim()}^{commit}`],
+      { cwd: source.cwd, githubToken: this.githubToken }
+    );
+    const fullSha = resolvedOut.trim();
+    if (!/^[0-9a-f]{40}$/i.test(fullSha)) {
+      throw new Error(`Commit ${shaOrShort} could not be resolved in repository.`);
+    }
+
+    const gitsyncYaml = await runGit(["show", `${fullSha}:gitsync.yaml`], { cwd: source.cwd });
+    const composeYaml = await runGit(["show", `${fullSha}:docker-compose.yml`], { cwd: source.cwd });
+    const commits = await this.readCommits(source.cwd, fullSha);
+    const commit: GitCommitInfo = commits[0] ?? {
+      sha: fullSha,
+      shortSha: fullSha.slice(0, 7),
+      message: "(historical commit)",
+      author: "unknown",
+      timestamp: new Date().toISOString(),
+      source: "git",
+    };
+
+    return parseAndValidateGitConfig({
+      gitsyncYaml,
+      composeYaml,
+      repository: source.repository,
+      branch: this.branch,
+      commit,
+    });
+  }
+
+  async unpinAndPoll(): Promise<SystemSnapshot> {
+    this.store.mutate((draft) => {
+      draft.snapshot.system.gitStatus.pinnedCommitSha = null;
+      this.store.appendActivityInternal({
+        category: "git",
+        severity: "info",
+        nodeId: "git-repo",
+        message: `Released rollback pin. Resuming branch tracking on ${this.branch}.`,
+      });
+    });
+    this.lastProcessedSha = null;
+    return this.poll();
+  }
+
   startPolling(intervalMs?: number): void {
     this.stopPolling();
     if (!this.isConfigured()) return;
@@ -81,6 +137,7 @@ export class GitService {
         repository: null,
         branch: null,
         latestSha: null,
+        pinnedCommitSha: null,
         lastCheckedAt: new Date().toISOString(),
         lastUpdatedAt: null,
         hasUncommittedChanges: false,
@@ -116,6 +173,25 @@ export class GitService {
             )
           : false;
 
+      const currentPin = this.store.getSnapshot().system.gitStatus.pinnedCommitSha;
+      if (currentPin) {
+        // Respect active rollback revision pin: refresh latestSha metadata without overriding desired.
+        return this.updateStatus({
+          configured: true,
+          connected: true,
+          sourceType: source.sourceType,
+          repository: source.repository,
+          branch: this.branch,
+          latestSha: headSha,
+          pinnedCommitSha: currentPin,
+          lastCheckedAt: nowIso,
+          lastUpdatedAt: this.store.getSnapshot().system.gitStatus.lastUpdatedAt ?? nowIso,
+          hasUncommittedChanges: uncommitted,
+          authConfigured: Boolean(this.githubToken),
+          error: null,
+        });
+      }
+
       // Skip re-import when commit SHA is unchanged (no duplicate events/deploys).
       if (this.lastProcessedSha === headSha && this.store.getSnapshot().desired.source === "git") {
         return this.updateStatus({
@@ -125,6 +201,7 @@ export class GitService {
           repository: source.repository,
           branch: this.branch,
           latestSha: headSha,
+          pinnedCommitSha: null,
           lastCheckedAt: nowIso,
           lastUpdatedAt: this.store.getSnapshot().system.gitStatus.lastUpdatedAt ?? nowIso,
           hasUncommittedChanges: uncommitted,
@@ -175,6 +252,7 @@ export class GitService {
           repository: source.repository,
           branch: this.branch,
           latestSha: headSha,
+          pinnedCommitSha: null,
           lastCheckedAt: nowIso,
           lastUpdatedAt: nowIso,
           hasUncommittedChanges: uncommitted,

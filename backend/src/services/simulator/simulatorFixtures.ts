@@ -180,6 +180,7 @@ export function createBaselineState(nowIso = new Date().toISOString()): Persiste
           repository: null,
           branch: null,
           latestSha: null,
+          pinnedCommitSha: null,
           lastCheckedAt: null,
           lastUpdatedAt: null,
           hasUncommittedChanges: false,

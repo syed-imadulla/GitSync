@@ -141,6 +141,7 @@ export interface GitSourceStatus {
   repository: string | null;
   branch: string | null;
   latestSha: string | null;
+  pinnedCommitSha: string | null;
   lastCheckedAt: string | null;
   lastUpdatedAt: string | null;
   hasUncommittedChanges: boolean;

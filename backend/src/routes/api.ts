@@ -92,6 +92,19 @@ export function createApiRouter(
     }
   });
 
+  router.post("/git/unpin", async (_req, res, next) => {
+    try {
+      const snap = await gitService.unpinAndPoll();
+      res.json(snap);
+    } catch (err) {
+      if (err instanceof ConflictError || err instanceof ValidationError) {
+        sendError(res, err);
+        return;
+      }
+      next(err);
+    }
+  });
+
   // Docker inspection endpoint (Real Mode only)
   router.post("/docker/inspect", async (_req, res, next) => {
     try {
@@ -166,10 +179,22 @@ export function createApiRouter(
   router.post("/rollback", async (req, res, next) => {
     try {
       const commitSha = typeof req.body?.commitSha === "string" ? req.body.commitSha : undefined;
-      const snap = await simulator.rollback(commitSha);
-      res.json(snap);
+      const mode = store.getSnapshot().controller.mode;
+      if (mode === "real") {
+        res.json(await realReconciler.rollback(commitSha));
+        return;
+      }
+      if (mode === "simulation") {
+        res.json(await simulator.rollback(commitSha));
+        return;
+      }
+      const body: ApiErrorResponse = {
+        error: `Unsupported operating mode: ${String(mode)}`,
+        code: "MODE_ERROR",
+      };
+      res.status(409).json(body);
     } catch (err) {
-      if (err instanceof ConflictError || err instanceof ValidationError) {
+      if (err instanceof ConflictError || err instanceof ValidationError || err instanceof RealModeError) {
         sendError(res, err);
         return;
       }

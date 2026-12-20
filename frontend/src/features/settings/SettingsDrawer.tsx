@@ -10,6 +10,7 @@ interface SettingsDrawerProps {
   backendHealth: HealthResponse | null;
   backendError: string | null;
   onSetMode?: (mode: "simulation" | "real") => void;
+  onUnpinGit?: () => void;
 }
 
 export function SettingsDrawer({
@@ -19,6 +20,7 @@ export function SettingsDrawer({
   backendHealth,
   backendError,
   onSetMode,
+  onUnpinGit,
 }: SettingsDrawerProps) {
   return (
     <Drawer
@@ -88,6 +90,26 @@ export function SettingsDrawer({
                   {snapshot.system.gitStatus.authConfigured ? "yes (hidden)" : "no"}
                 </span>
               </div>
+              {snapshot.system.gitStatus.pinnedCommitSha && (
+                <div className="mt-2 rounded-[var(--radius-sm)] border border-[#6e562b] bg-[#312819] p-2 text-[var(--status-drifted)]">
+                  <div>
+                    Pinned to rollback commit{" "}
+                    <span className="font-[var(--font-mono)]">
+                      {snapshot.system.gitStatus.pinnedCommitSha.slice(0, 7)}
+                    </span>
+                    . Branch tracking is paused.
+                  </div>
+                  {onUnpinGit && (
+                    <button
+                      type="button"
+                      onClick={onUnpinGit}
+                      className="mt-2 w-full rounded-[var(--radius-sm)] border border-[var(--border-accent)] bg-[var(--bg-selected)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[#573123]"
+                    >
+                      Resume branch tracking
+                    </button>
+                  )}
+                </div>
+              )}
               {snapshot.system.gitStatus.hasUncommittedChanges && (
                 <p className="mt-2 rounded-[var(--radius-sm)] border border-[#6e562b] bg-[#312819] p-2 text-[var(--status-drifted)]">
                   Uncommitted changes detected in local repo. GitSync only reads committed revisions.

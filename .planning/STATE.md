@@ -2,8 +2,8 @@
 
 - **Last Updated:** 2026-12-20
 - **Current Phase:** Phase 5 — Real Docker Deployment Integration
-- **Phase Status:** Complete (verified live `v1.0.0 → v2.0.0` real Docker Compose deploy + 24/24 automated tests)
-- **Next Action:** Review Phase 5 and authorize Phase 6 (Continuous Reconciliation, Drift Detection & Self-Healing).
+- **Phase Status:** Complete + Phase 6 prereq rollback fix complete (real Docker rollback + pinning verified live; 26/26 tests passing)
+- **Next Action:** Proceed with remaining Phase 6 features (continuous drift monitoring & self-healing).
 
 ## Progress Summary
 | Phase | Status | Commit |
@@ -53,6 +53,12 @@
 2. **GitHub rate limits / offline demos:** Mitigated by supporting a local bare/working Git config repo in Real Mode as well as GitHub HTTPS remotes.
 3. **Config repo vs app repo confusion:** Mitigated by placing the sample GitOps config repo in `examples/sample-config-repo/` (or an external configured path) strictly separated from GitSync's own `.git`.
 4. **Isometric SVG polish effort:** Mitigated by designing a modular set of 5 reusable isometric SVG node components directly derived from the OS Visualized color tokens.
+
+## Phase 6 Prereq Verification Evidence (Real-Mode Rollback Routing)
+- `POST /api/rollback` now routes strictly by `controller.mode` (`simulation` → `simulator.rollback()`, `real` → `realReconciler.rollback()`), rejecting unsupported modes with `409 MODE_ERROR`.
+- Implemented **Option A: Git revision pinning** (`pinnedCommitSha` on `GitSourceStatus` + `POST /api/git/unpin`).
+- `npm test`: **26/26 PASS** (7 test files, including [rollbackRouting.test.ts](file:///home/syed-imadulla/Desktop/devops/backend/src/services/docker/rollbackRouting.test.ts)).
+- Live Docker rollback proof: `v2.0.0` → rollback to `0fcb935` (`v1.0.0`) → `/version` returned `1.0.0`, poll stayed pinned while tracking `latestSha=7322680`, unpin resumed `v2.0.0`.
 
 ## Pending Work
 - Await user review of Phase 5 deliverables before beginning Phase 6 (Continuous Reconciliation, Drift Detection & Self-Healing).

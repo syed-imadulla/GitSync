@@ -107,7 +107,7 @@ describe("Phase 3 live dashboard UI & simplified UX", () => {
     expect(demoHtml).toContain("Stop Running Container");
     expect(demoHtml).toContain("Self-Heal");
     expect(demoHtml).toContain("Simulate Next Failure");
-    expect(demoHtml).toContain("Rollback to Previous Commit");
+    expect(demoHtml).toContain("Rollback Simulated Stack");
     expect(demoHtml).toContain("Reset Demo");
   });
 });
