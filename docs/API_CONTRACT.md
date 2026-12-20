@@ -61,7 +61,7 @@ Sending full `SystemSnapshot` on transitions keeps the frontend dead simple, eli
 | `POST` | `/api/simulate/reset` | `{}` | Reset simulation to clean baseline `v1.0.0` |
 
 ## 5. Git Integration Endpoints (Source/Runtime Separation)
-Git polling works whenever `GITSYNC_REPO_PATH` or `GITSYNC_REPO_URL` is configured, even while runtime stays simulated (Docker arrives in Phase 5).
+Git polling works whenever `GITSYNC_REPO_PATH` or `GITSYNC_REPO_URL` is configured, both in Simulation Mode (simulated runtime) and Real Deployment Mode (Docker Compose runtime).
 
 | Method | Path | Request Body | Purpose |
 |--------|------|--------------|---------|

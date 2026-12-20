@@ -2,73 +2,99 @@
 
 > **One Repository. One Source of Truth. Automated Deployments.**
 
-GitSync is a Project-Based Learning (PBL) interactive GitOps platform that demonstrates how a Git repository drives application and infrastructure deployments through continuous reconciliation, drift detection, and self-healing.
+GitSync is a Project-Based Learning (PBL) interactive GitOps platform that demonstrates how a Git repository drives application and infrastructure deployments through continuous reconciliation, drift detection, self-healing, and verified rollback.
 
-## Operating Modes
-- **Simulation Mode (Default):** Full deterministic GitOps lifecycle (commit → detect → diff → reconcile → deploy → drift → self-heal → fail → rollback) with zero credentials or Docker required. Explicitly labeled `SIMULATED`.
-- **Real Deployment Mode:** Monitors a configured Git/GitHub configuration repository, validates YAML & Docker Compose manifests, applies safe deployments via Docker Compose, inspects live containers, and detects real runtime drift.
+## Visual Showcase & User Guide
+See the single-page 16:9 visual pitch, annotated dashboard screenshot, operating guide, and 4–5 minute judge walkthrough:
 
-## Status
-**Phase 7 (Integration, QA & Polish) — Complete.**  
-All automated tests (`29/29`), strict TypeScript, ESLint, production build, security audit (`0` prod vulnerabilities), `ponytail-debt` (`0` items), Graphify review, and Playwright responsive checks (`0` console errors) pass. Ready for Phase 8 (PBL Submission).
+![GitSync Visual Pitch & User Guide](docs/showcase/GITSYNC_SHOWCASE.png)
 
-### Sample App & Safe Teardown
-- Sample app: `examples/sample-app/` (non-root `node:24-alpine`, `GET /`, `/health`, `/version`)
-- Live localhost URL when deployed: `http://127.0.0.1:8080`
-- Safe manual teardown: `docker compose -p gitsync-demo down`
+- Editable HTML source: [`docs/showcase/GITSYNC_SHOWCASE.html`](docs/showcase/GITSYNC_SHOWCASE.html)
+- Standalone PNG export: [`docs/showcase/GITSYNC_SHOWCASE.png`](docs/showcase/GITSYNC_SHOWCASE.png)
 
-### Bootstrap the Sample GitOps Config Repo
+## Project Status
+**All Phases 0–8 Complete — Ready for PBL Submission.**  
+Core capabilities implemented and verified (`29/29` automated tests, strict TypeScript, ESLint, production build, `0` production `npm audit` vulnerabilities):
+
+- **Single-source-of-truth state:** One backend `GitSyncStore` streaming full `SystemSnapshot` payloads over Server-Sent Events (`GET /api/events`) with atomic JSON persistence.
+- **5-stage interactive isometric architecture:** `Git → Controller → Compare → Deploy → Running App` reacting directly to backend FSM phases.
+- **Simulation Mode (Default):** Zero-credential deterministic demo (`1. Version → 2. Commit Change → 3. Sync Now` + `Demo Tools` for Drift, Self-Heal, Failure Injection, Rollback, Reset).
+- **Real Git & YAML Integration:** Polls local Git repositories (and validates HTTPS GitHub URLs + backend-only `GITHUB_TOKEN`), reads strictly by committed SHA, enforces strict YAML/Compose allowlists, and blocks secret-like env keys.
+- **Real Docker Compose Deployments:** Validates via `docker compose config --quiet`, builds the non-root `node:24-alpine` sample app (`examples/sample-app/`), deploys project `gitsync-demo` (`127.0.0.1:8080`), and verifies container health + HTTP `/version` before reporting success.
+- **Continuous Drift Detection & Self-Healing:** Periodic runtime monitor (`runtimeMonitorIntervalMs`), deduplicated drift events, Auto-Sync OFF (flag only) vs ON (bounded auto-heal, max 2 consecutive attempts), and mode-routed `POST /api/heal`.
+- **Verified Real-Mode Rollback:** Mode-routed `POST /api/rollback` with confirmation dialog and **Git revision pinning** (`pinnedCommitSha` + `POST /api/git/unpin` to resume branch tracking). No `git push` permissions are required.
+
+## Architecture Overview
+```text
+Git Repo (gitsync.yaml + docker-compose.yml)
+  → GitService (SHA-locked read + strict YAML validator)
+  → GitSyncStore (Desired State vs observed Actual State + diff engine)
+  → RealReconciler / SimulatorService (FSM + single-flight lock)
+  → DockerService (execFile, Compose validation, up -d, ps/inspect, /version probe)
+  → SSE (/api/events) → React Dashboard
+```
+
+## Quick Start
+
+### Prerequisites
+- Node.js `v22+` / `v24` (verified on `v24.22.1`) and npm
+- Git (verified on `2.53.0`)
+- Docker Engine + Docker Compose v2 (required only for **Real Deployment Mode**; Simulation Mode needs neither)
+
+### 1. Install & Configure
+```bash
+npm install
+cp .env.example .env
+```
+By default, `.env.example` sets:
+```env
+HOST=127.0.0.1
+PORT=3000
+GITSYNC_REPO_PATH=./examples/sample-config-repo
+GITSYNC_REPO_BRANCH=main
+GITSYNC_POLL_INTERVAL_MS=10000
+# Optional for private HTTPS GitHub repos (backend only — never commit):
+# GITSYNC_REPO_URL=https://github.com/<owner>/<repo>.git
+# GITHUB_TOKEN=
+```
+
+### 2. Bootstrap the Sample GitOps Config Repo (for Real Mode)
 ```bash
 node scripts/bootstrap-sample-repo.mjs
 ```
-This creates an isolated, gitignored standalone repository at `examples/sample-config-repo/` from the tracked `examples/sample-config-template/` directory. Set `GITSYNC_REPO_PATH=./examples/sample-config-repo` (or `GITSYNC_REPO_URL=https://github.com/<owner>/<repo>.git` + optional backend-only `GITHUB_TOKEN`) in `.env`.
+Creates an isolated, gitignored standalone repository at `examples/sample-config-repo/` from [`examples/sample-config-template/`](examples/sample-config-template/).
 
-## Development Setup
+### 3. Run GitSync
 ```bash
-cp .env.example .env   # optional for Phase 1
-npm install
-npm run dev            # starts backend (127.0.0.1:3000) + frontend (localhost:5173)
+make dev
+# or: npm run dev
 ```
-
-### Ports & Health Endpoint
-- Frontend dev server: `http://localhost:5173` (proxies `/api` → `http://127.0.0.1:3000`)
-- Backend API server: `http://127.0.0.1:3000`
-- Health check: `GET /api/health` → `{ "status": "ok", "mode": "simulation", "dockerConnected": false, "gitConnected": false, "uptimeSec": <n> }`
+- **Frontend:** `http://localhost:5173` (proxies `/api` → `http://127.0.0.1:3000`)
+- **Backend API:** `http://127.0.0.1:3000/api/health`
+- **Sample App (when deployed in Real Mode):** `http://127.0.0.1:8080` (`/`, `/health`, `/version`)
+- **Safe manual stack teardown:** `docker compose -p gitsync-demo down`
 
 ### Available Commands
 | Command | Purpose |
 |---------|---------|
-| `npm run dev` | Start backend + frontend together with hot reload |
+| `make dev` / `npm run dev` | Start backend + frontend together with hot reload |
 | `npm run build` | Compile backend (`tsc`) and build frontend (`vite build`) |
 | `npm run typecheck` | Run strict `tsc --noEmit` in both workspaces |
-| `npm run lint` | Run ESLint across `frontend/` and `backend/` |
-| `npm test` | Run Vitest unit/smoke test suite |
+| `npm run lint` | Run ESLint across `frontend/`, `backend/`, and `scripts/` |
+| `npm test` | Run Vitest unit & integration suite (`29` tests) |
+
+## Tech Stack
+- **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS v4, Framer Motion, Lucide React
+- **Backend:** Node.js, Express 5, TypeScript, `yaml`, Server-Sent Events (SSE), Atomic JSON persistence
+- **DevOps:** Git, GitHub HTTPS (optional), Docker, Docker Compose v2, `execFile` (`shell: false`)
 
 ## Documentation Index
-### Planning (`.planning/`)
-- [`PROJECT.md`](.planning/PROJECT.md) — Vision, scope, goals, non-goals, PBL objectives
-- [`REQUIREMENTS.md`](.planning/REQUIREMENTS.md) — Functional & non-functional requirements, acceptance criteria
-- [`ROADMAP.md`](.planning/ROADMAP.md) — Phases 0–8 plan, dependencies, gates
-- [`STATE.md`](.planning/STATE.md) — Authoritative current phase, decisions, risks
+- **Planning (`.planning/`):** [`PROJECT.md`](.planning/PROJECT.md), [`REQUIREMENTS.md`](.planning/REQUIREMENTS.md), [`ROADMAP.md`](.planning/ROADMAP.md), [`STATE.md`](.planning/STATE.md)
+- **Specs (`docs/`):** [`ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`API_CONTRACT.md`](docs/API_CONTRACT.md), [`DATA_MODEL.md`](docs/DATA_MODEL.md), [`UI_SPEC.md`](docs/UI_SPEC.md), [`SECURITY.md`](docs/SECURITY.md), [`TEST_PLAN.md`](docs/TEST_PLAN.md), [`DECISIONS.md`](docs/DECISIONS.md), [`SKILLS_USAGE.md`](docs/SKILLS_USAGE.md)
 
-### Architecture & Specs (`docs/`)
-- [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) — System architecture, state flow, GitOps FSM, dual modes
-- [`UI_SPEC.md`](docs/UI_SPEC.md) — Warm-dark terracotta/cream design tokens & dashboard layout
-- [`DATA_MODEL.md`](docs/DATA_MODEL.md) — Canonical TypeScript interfaces for state, diff, records, events
-- [`API_CONTRACT.md`](docs/API_CONTRACT.md) — REST endpoints, SSE event stream, validation rules
-- [`TEST_PLAN.md`](docs/TEST_PLAN.md) — Unit, integration, E2E, and security test matrix
-- [`SECURITY.md`](docs/SECURITY.md) — Secret handling, Git/Docker execution safety, YAML gates
-- [`SKILLS_USAGE.md`](docs/SKILLS_USAGE.md) — Verified capabilities & status of `gsd-core`, `graphify`, `gravitas`, `ponytail`
-- [`DECISIONS.md`](docs/DECISIONS.md) — Architecture Decision Records (ADRs)
-
-## Verified Local Environment
-- Node.js `v24.22.1` / npm `12.2.2`
-- Git `2.53.0`
-- Docker `29.1.3` / Docker Compose `v2.40.3+ds1-0ubuntu1`
-- Python `3.14.4`
-- Graphify `0.9.130`
-
-## Planned Stack
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Framer Motion, Lucide React
-- **Backend:** Node.js, Express, TypeScript, Server-Sent Events (SSE), Atomic JSON persistence
-- **DevOps:** Git, GitHub, Docker, Docker Compose, YAML
+## Known Limitations & Testing Scope
+- **Educational PBL scope:** Demonstrates GitOps control-loop principles with Docker Compose — not a production multi-tenant Kubernetes/Argo CD replacement.
+- **Local Git vs remote GitHub:** Local Git repository polling and Docker Compose deployments (`gitsync-demo`) are live-verified. Remote GitHub HTTPS URL validation and token redaction are unit-tested, but a live authenticated remote GitHub repository test was not executed (no remote credentials configured).
+- **Dependency audit:** `npm audit --omit=dev` reports **`0` production vulnerabilities**. Three dev-only notices remain under `vitest` (`tinypool`, `@vitest/mocker`); left unchanged to avoid breaking upgrades.
+- **Host port note:** Host port `6379` is commonly occupied by existing Redis instances, so `redis` in the sample Compose stack stays internal-only while `web-app` binds strictly to `127.0.0.1:8080:8080`.
+- **Docker-unavailable testing:** Tested with mocked daemon-unavailable responses rather than stopping the shared host Docker daemon.
