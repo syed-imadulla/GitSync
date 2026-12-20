@@ -1,6 +1,6 @@
 # GitSync — Development Roadmap
 
-> Current Phase: **Phase 7 (Complete — awaiting review to begin Phase 8)**
+> Current Phase: **Phase 8 (Complete — all Phases 0–8 finished)**
 
 | Phase | Name | Primary Deliverable | Depends On | Status |
 |-------|------|---------------------|------------|--------|
@@ -12,7 +12,7 @@
 | 5 | Docker Deployment Integration | Sample app + Compose stack, safe Docker Compose runner, container inspector, real deployment outcome tracking | Phase 4 | Complete |
 | 6 | Reconciliation, Drift Detection & Self-Healing | Continuous loop, runtime drift detection, no-op guard, safe self-healing, controlled rollback, error recovery | Phase 5 | Complete |
 | 7 | Integration, QA & Polish | E2E tests (Sim + Real), failure/rollback/drift verification, responsive & a11y audit, security check, `ponytail-audit` cleanup | Phase 6 | Complete |
-| 8 | PBL Submission | Final docs, abstract, architecture diagrams, screenshots, demo script, viva Q&A, polished README | Phase 7 | Pending |
+| 8 | Visual Pitch & User Guide | Single-page 16:9 HTML + PNG showcase guide (`docs/showcase/`) | Phase 7 | Complete |
 
 ## Phase Details & Completion Gates
 

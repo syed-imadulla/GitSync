@@ -23,4 +23,4 @@ Because `ponytail` is lean-engineering (not visual design) and `gravitas` is rel
 - `gravitas` workspace skill (`.agents/skills/gravitas/SKILL.md`) was read directly in Phase 1; native hooks/CLI are not active in this session.
 - `ponytail` is enforced continuously via `<RULE[user_global]>`; Phase 1 & Phase 2 `ponytail-review` passed with zero must-fix findings.
 - `frontend-design`, `tailwind-patterns`, and `react-patterns` were read and applied in Phase 2 (zero extra dependencies, CSS-first Tailwind v4 tokens, clean composition).
-- Playwright MCP (`browser_navigate`, `browser_resize`, `browser_take_screenshot`, `browser_console_messages`, `browser_close`) verified live Phase 2 rendering at `1440x900`, `768x1024`, and `390x844` with 0 console errors/warnings.
+- Playwright MCP (`browser_navigate`, `browser_resize`, `browser_take_screenshot`, `browser_console_messages`, `browser_close`) verified live Phase 2 rendering at `1440x900`, `768x1024`, and `390x844`, Phase 7 QA (`1440x900`, `1280x800`, `1024x768`, `360x780`), and Phase 8 `1920x1080` showcase HTML→PNG export (plus fresh `360x780` re-check) with **0 console errors/warnings**.

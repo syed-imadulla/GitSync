@@ -1,9 +1,9 @@
 # GitSync — Project State
 
 - **Last Updated:** 2026-12-20
-- **Current Phase:** Phase 7 — Integration, QA & Polish
-- **Phase Status:** Complete (29/29 tests, 0 prod vulns, 6-viewport QA verified, 0 console errors/warnings)
-- **Next Action:** Review Phase 7 QA report and authorize Phase 8 (PBL Submission).
+- **Current Phase:** Phase 8 — Visual Pitch & User Guide (PBL Showcase)
+- **Phase Status:** Complete (all Phases 0–8 complete; 1920×1080 HTML + PNG verified with 0 console errors/warnings)
+- **Next Action:** Present GitSync using `docs/showcase/GITSYNC_SHOWCASE.png` (or `.html`).
 
 ## Progress Summary
 | Phase | Status | Commit |
@@ -15,7 +15,8 @@
 | 4. GitHub / Git Integration | Complete | `c4aa434` |
 | 5. Docker Deployment Integration | Complete | `055a01c` |
 | 6. Reconciliation, Drift & Self-Healing | Complete | `36fbfe2` (prereq `2cff2fd`) |
-| 7. Integration, QA & Polish | Complete | Phase 7 commit |
+| 7. Integration, QA & Polish | Complete | `f40dee0` |
+| 8. Visual Pitch & User Guide | Complete | Phase 8 commit |
 | 2. Complete Dashboard UI | Pending | — |
 | 3. Shared State & Simulation Engine | Pending | — |
 | 4. GitHub Integration | Pending | — |
@@ -63,7 +64,12 @@
 - Live Docker rollback proof: `v2.0.0` → rollback to `0fcb935` (`v1.0.0`) → `/version` returned `1.0.0`, poll stayed pinned while tracking `latestSha=7322680`, unpin resumed `v2.0.0`.
 
 ## Pending Work
-- Await user review of Phase 7 QA report before beginning Phase 8 (PBL Submission).
+- None. All planned phases (0–8) are complete.
+
+## Phase 8 Verification Evidence
+- Deliverables: `docs/showcase/GITSYNC_SHOWCASE.html` (source) + `docs/showcase/GITSYNC_SHOWCASE.png` (`1920×1080` export) + `docs/showcase/dashboard-live.png` (fresh `1440×900` UI capture).
+- Playwright visual verification: rendered at exact `1920×1080`, fixed row height sum (`996px + 84px = 1080px`), Mini-box clipping, SVG feedback pill width, callout pin positions, and added inline SVG favicon → **0 console errors, 0 warnings**.
+- Phase 7 carry-forward check: recaptured `360×780` mobile view (header no longer truncates `GitSync`); left dev-only `vitest` audit notices unchanged (0 production vulnerabilities); remote GitHub HTTPS live test remains deferred (no configured remote token).
 
 ## Phase 7 QA Verification Evidence
 - `npm run typecheck`: PASS (`backend` + `frontend`, strict TS)
